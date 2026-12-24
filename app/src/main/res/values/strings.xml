@@ -126,4 +126,17 @@
     <string name="rules_window_to">To</string>
     <string name="rules_window_add">Suspend locks in these hours</string>
     <string name="rules_window_note">Applies to every locked app.</string>
+    <string name="notif_channel_status">Protection status</string>
+    <string name="notif_channel_status_body">Shows that Hirz is running, and opens it.</string>
+    <string name="notif_channel_hidden">Hidden notifications</string>
+    <string name="notif_channel_hidden_body">A locked app posted something.</string>
+    <string name="notif_status_title">Hirz is protecting your apps</string>
+    <string name="notif_status_text">%1$d apps locked · tap to open</string>
+    <string name="notif_hidden_text">Content hidden while the app is locked</string>
+    <string name="lock_locked_out">Too many tries. Wait %1$s s.</string>
+    <string name="autolock_subtitle">How long an app stays open after you unlock it.</string>
+    <string name="autolock_footer">After this, the app asks for the code again.</string>
+    <string name="value_selected">Selected</string>
+    <string name="rules_window_remove">Remove window</string>
+    <string name="rules_clear_windows">Remove all windows</string>
 </resources>

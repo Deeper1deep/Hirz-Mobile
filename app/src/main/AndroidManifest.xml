@@ -26,7 +26,7 @@
              Feature 1 removes it; the dial code and the notification become the only way in. -->
         <activity
             android:name=".MainActivity"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/app_name"
             android:theme="@style/Theme.Hirz" />
 
@@ -50,10 +50,8 @@
             android:name=".lock.LockActivity"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:launchMode="singleInstance"
-            android:noHistory="true"
+            android:launchMode="singleTop"
             android:showOnLockScreen="true"
-            android:taskAffinity="com.deeper.hirz.lock"
             android:theme="@style/Theme.Hirz" />
 
         <!-- Hides the content of a locked app's notifications. -->

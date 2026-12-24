@@ -126,4 +126,17 @@
     <string name="rules_window_to">إلى</string>
     <string name="rules_window_add">أوقف القفل في الساعات دي</string>
     <string name="rules_window_note">بيتطبّق على كل التطبيقات المقفلة.</string>
+    <string name="notif_channel_status">حالة الحماية</string>
+    <string name="notif_channel_status_body">تبيّن أن حِرز شغّال، وتفتحه.</string>
+    <string name="notif_channel_hidden">إشعارات مخفية</string>
+    <string name="notif_channel_hidden_body">تطبيق مقفل أرسل إشعارًا.</string>
+    <string name="notif_status_title">حِرز بيحمي تطبيقاتك</string>
+    <string name="notif_status_text">%1$d تطبيق مقفل · اضغط للفتح</string>
+    <string name="notif_hidden_text">المحتوى مخفي والتطبيق مقفل</string>
+    <string name="lock_locked_out">محاولات كثيرة. استنى %1$s ثانية.</string>
+    <string name="autolock_subtitle">مدة بقاء التطبيق مفتوحًا بعد فتحه.</string>
+    <string name="autolock_footer">بعد المدة دي، التطبيق يطلب الرمز تاني.</string>
+    <string name="value_selected">مختار</string>
+    <string name="rules_window_remove">إزالة</string>
+    <string name="rules_clear_windows">إزالة كل الأوقات</string>
 </resources>

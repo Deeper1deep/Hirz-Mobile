@@ -42,6 +42,9 @@ object LockGuard {
  */
 object Trust {
 
+    private const val MAX_FIX_AGE_MS = 2 * 60 * 1000L
+    private const val MAX_FIX_ACCURACY_M = 200f
+
     fun shouldBypass(context: Context, state: HirzState, packageName: String): Boolean =
         onTrustedWifi(context, state) || atTrustedPlace(context, state) || insideWindow(state, packageName)
 
@@ -67,12 +70,7 @@ object Trust {
     fun atTrustedPlace(context: Context, state: HirzState): Boolean {
         if (state.places.isEmpty()) return false
         if (!hasLocationPermission(context)) return false
-        val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-            ?: return false
-        val last = runCatching {
-            manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
-                ?: manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-        }.getOrNull() ?: return false
+        val last = currentLocation(context) ?: return false
         return state.places.any { place ->
             val results = FloatArray(1)
             android.location.Location.distanceBetween(
@@ -86,28 +84,33 @@ object Trust {
         }
     }
 
-    /** The last known fix, or null when there is no permission or no fix yet. */
+    /**
+     * A fix is only trusted while it is fresh: a stale last-known location would
+     * otherwise keep unlocking the app after the user has left the place.
+     */
     @SuppressLint("MissingPermission")
     fun currentLocation(context: Context): android.location.Location? {
         if (!hasLocationPermission(context)) return null
         val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
             ?: return null
-        return runCatching {
-            manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
-                ?: manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-        }.getOrNull()
+        val best = runCatching {
+            listOfNotNull(
+                manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER),
+                manager.getLastKnownLocation(LocationManager.GPS_PROVIDER),
+            ).maxByOrNull { it.time }
+        }.getOrNull() ?: return null
+        val age = System.currentTimeMillis() - best.time
+        if (age > MAX_FIX_AGE_MS) return null
+        if (best.accuracy > MAX_FIX_ACCURACY_M) return null
+        return best
     }
 
     fun insideWindow(state: HirzState, packageName: String): Boolean {
-        val window = state.windows.firstOrNull { it.packageName == packageName } ?: return false
         val calendar = Calendar.getInstance()
         val now = calendar.get(Calendar.HOUR_OF_DAY) * 60 + calendar.get(Calendar.MINUTE)
-        return if (window.startMinute <= window.endMinute) {
-            now in window.startMinute..window.endMinute
-        } else {
-            // A window that crosses midnight.
-            now >= window.startMinute || now <= window.endMinute
-        }
+        return state.windows
+            .filter { it.packageName == packageName }
+            .any { it.covers(now) }
     }
 
     fun hasLocationPermission(context: Context): Boolean =

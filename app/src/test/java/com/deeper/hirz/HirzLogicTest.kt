@@ -3,13 +3,14 @@ package com.deeper.hirz
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.deeper.hirz.data.ActivityEntry
-import com.deeper.hirz.data.HirzStore
 import com.deeper.hirz.data.HirzState
+import com.deeper.hirz.data.HirzStore
 import com.deeper.hirz.data.TimeWindow
 import com.deeper.hirz.lock.LockGuard
 import com.deeper.hirz.lock.Trust
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -20,7 +21,7 @@ import java.util.Calendar
 
 /**
  * The parts of Hirz that must be right for the lock to mean anything: the code,
- * the grace period, and the windows that suspend the lock.
+ * the grace period, the rate limit, and the windows that suspend the lock.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -47,19 +48,38 @@ class HirzLogicTest {
     }
 
     @Test
-    fun theStoredCodeIsNeverTheCodeItself() {
+    fun theStoredCodeIsSaltedAndHashed() {
         store.setPin("1234")
         val stored = store.current.pinHash.orEmpty()
+        assertTrue(stored.startsWith("pbkdf2$"))
         assertFalse(stored.contains("1234"))
-        assertEquals(64, stored.length)
+        // A second PIN with the same digits must hash differently: the salt is new.
+        val first = stored
+        store.setPin("1234")
+        assertFalse(first == store.current.pinHash)
+    }
+
+    @Test
+    fun repeatedWrongCodesLockTheKeypadOut() {
+        store.setPin("1234")
+        repeat(5) { store.verifyOrSetPin("0000") }
+        assertTrue(store.lockoutRemainingMs() > 0)
+        // Even the right code is refused while the lockout runs.
+        assertFalse(store.verifyOrSetPin("1234"))
+        store.clearFailures()
+        assertEquals(0L, store.lockoutRemainingMs())
+        assertTrue(store.verifyOrSetPin("1234"))
     }
 
     @Test
     fun lockingAnAppSurvivesANewStoreInstance() {
         store.setLocked("com.example.chat", true)
-        assertTrue(store.current.isLocked("com.example.chat"))
+        store.setPin("1234")
+        val reopened = HirzStore.newInstance(context)
+        assertTrue(reopened.current.isLocked("com.example.chat"))
+        assertNotNull(reopened.current.pinHash)
+        assertTrue(reopened.verifyOrSetPin("1234"))
         store.setLocked("com.example.chat", false)
-        assertFalse(store.current.isLocked("com.example.chat"))
     }
 
     @Test
@@ -95,7 +115,6 @@ class HirzLogicTest {
                 ),
             ),
         )
-        // A window that does not cover this minute.
         assertFalse(Trust.insideWindow(state, "com.example.chat"))
 
         val covering = state.copy(
@@ -107,9 +126,32 @@ class HirzLogicTest {
                 ),
             ),
         )
-        // A window that wraps around midnight still covers the current minute.
         assertTrue(Trust.insideWindow(covering, "com.example.chat"))
         assertFalse(Trust.insideWindow(covering, "com.example.other"))
+    }
+
+    @Test
+    fun everyWindowForAnAppIsChecked() {
+        val calendar = Calendar.getInstance()
+        val now = calendar.get(Calendar.HOUR_OF_DAY) * 60 + calendar.get(Calendar.MINUTE)
+        val state = HirzState(
+            windows = listOf(
+                TimeWindow("com.example.chat", (now + 300) % 1440, (now + 360) % 1440),
+                TimeWindow("com.example.chat", (now + 1439) % 1440, (now + 1) % 1440),
+            ),
+        )
+        // The second window covers now even though the first does not.
+        assertTrue(Trust.insideWindow(state, "com.example.chat"))
+    }
+
+    @Test
+    fun theSameWindowIsNotStoredTwice() {
+        val window = TimeWindow("com.example.chat", 1380, 360)
+        store.addWindow(window)
+        store.addWindow(window)
+        assertEquals(1, store.current.windows.count { it.packageName == "com.example.chat" })
+        store.clearWindows()
+        assertTrue(store.current.windows.isEmpty())
     }
 
     @Test

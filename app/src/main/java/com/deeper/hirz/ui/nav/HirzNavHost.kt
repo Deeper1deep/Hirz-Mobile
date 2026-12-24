@@ -38,6 +38,7 @@ import androidx.navigation.compose.rememberNavController
 import com.deeper.hirz.R
 import com.deeper.hirz.data.HirzStore
 import com.deeper.hirz.ui.screens.ActivityScreen
+import com.deeper.hirz.ui.screens.AutoLockScreen
 import com.deeper.hirz.ui.screens.AppsScreen
 import com.deeper.hirz.ui.screens.HomeScreen
 import com.deeper.hirz.ui.screens.LockCodeScreen
@@ -146,6 +147,7 @@ fun HirzNavHost() {
             }
             composable("apps") { AppsScreen() }
             composable("activity") { ActivityScreen() }
+            composable("autolock") { AutoLockScreen() }
             composable("lockcode") {
                 LockCodeScreen(onDone = { navController.popBackStack() })
             }
@@ -155,6 +157,7 @@ fun HirzNavHost() {
             }
             composable("settings") {
                 SettingsScreen(
+                    onOpenAutoLock = { navController.navigate("autolock") },
                     onOpenAutoUnlock = { navController.navigate("rules") },
                     onOpenPermissions = { navController.navigate("permissions") },
                     onOpenActivity = { navController.navigate("activity") },

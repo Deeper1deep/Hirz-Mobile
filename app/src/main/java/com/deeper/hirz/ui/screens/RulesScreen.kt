@@ -215,16 +215,37 @@ fun RulesScreen(modifier: Modifier = Modifier) {
             }
             if (state.windows.isNotEmpty()) {
                 HirzCard {
-                    state.windows.groupBy { it.packageName }.forEach { (packageName, windows) ->
+                    state.windows.forEachIndexed { index, window ->
                         HirzRow(
-                            title = packageName,
-                            subtitle = windows.joinToString(" · ") {
-                                "${it.startMinute / 60}:00 - ${it.endMinute / 60}:00"
-                            },
+                            title = window.packageName,
+                            subtitle = "${formatCount(window.startMinute / 60)}:00 - " +
+                                "${formatCount(window.endMinute / 60)}:00",
                             leading = { HirzTile(letter = "\u2713") },
-                            divider = false,
+                            divider = index != 0,
+                            trailing = {
+                                HirzSoftButton(
+                                    text = stringResource(R.string.rules_window_remove),
+                                    onClick = {
+                                        store.removeWindow(
+                                            window.packageName,
+                                            window.startMinute,
+                                            window.endMinute,
+                                        )
+                                    },
+                                )
+                            },
                         )
                     }
+                    HirzRow(
+                        title = stringResource(R.string.rules_clear_windows),
+                        leading = { HirzTile(letter = "\u2715") },
+                        trailing = {
+                            HirzSoftButton(
+                                text = stringResource(R.string.rules_window_remove),
+                                onClick = { store.clearWindows() },
+                            )
+                        },
+                    )
                 }
             }
             HirzSectionLabel(stringResource(R.string.rules_section_time))

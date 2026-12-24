@@ -1,5 +1,6 @@
 package com.deeper.hirz.lock
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
@@ -67,6 +68,7 @@ class LockActivity : FragmentActivity() {
 
         val store = HirzStore.get(this)
         val label = appLabel(this, packageName)
+        LockGuard.lockNow(packageName)
 
         onBackPressedDispatcher.addCallback(
             this,
@@ -82,8 +84,14 @@ class LockActivity : FragmentActivity() {
                 var entered by remember { mutableStateOf("") }
                 var wrong by remember { mutableStateOf(false) }
                 var revealed by remember { mutableStateOf(!store.current.deadMode) }
+                var lockedFor by remember { mutableStateOf(store.lockoutRemainingMs()) }
 
                 fun submit(pin: String) {
+                    if (store.lockoutRemainingMs() > 0) {
+                        lockedFor = store.lockoutRemainingMs()
+                        entered = ""
+                        return
+                    }
                     if (store.verifyOrSetPin(pin)) {
                         LockGuard.markUnlocked(packageName, store.current.autoLockSeconds)
                         store.log(ActivityEntry.Kind.UNLOCKED, packageName)
@@ -91,6 +99,7 @@ class LockActivity : FragmentActivity() {
                     } else {
                         wrong = true
                         entered = ""
+                        lockedFor = store.lockoutRemainingMs()
                         store.log(ActivityEntry.Kind.REFUSED, packageName)
                     }
                 }
@@ -116,10 +125,13 @@ class LockActivity : FragmentActivity() {
                             )
                             Spacer(Modifier.height(7.dp))
                             Text(
-                                text = if (wrong) {
-                                    stringResource(R.string.lock_wrong_pin)
-                                } else {
-                                    stringResource(R.string.settings_pin_value)
+                                text = when {
+                                    lockedFor > 0 -> stringResource(
+                                        R.string.lock_locked_out,
+                                        ((lockedFor + 999) / 1000).toString(),
+                                    )
+                                    wrong -> stringResource(R.string.lock_wrong_pin)
+                                    else -> stringResource(R.string.settings_pin_value)
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = if (wrong) HirzPrimary else HirzTextFaint,
@@ -129,7 +141,8 @@ class LockActivity : FragmentActivity() {
                             Spacer(Modifier.weight(1f))
                             PinPad(
                                 onDigit = { digit ->
-                                    if (entered.length < PIN_LENGTH) {
+                                    lockedFor = store.lockoutRemainingMs()
+                                    if (lockedFor == 0L && entered.length < PIN_LENGTH) {
                                         entered += digit
                                         if (entered.length == PIN_LENGTH) submit(entered)
                                     }
@@ -160,9 +173,27 @@ class LockActivity : FragmentActivity() {
         }
     }
 
+    /**
+     * Back, and the close button in dead mode, go to the home screen. The app
+     * behind the lock is never brought back to the front, so leaving the lock
+     * cannot reveal it.
+     */
     private fun leave() {
-        moveTaskToBack(true)
+        val home = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_HOME)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { startActivity(home) }
         finish()
+    }
+
+    /** A second lock request while this screen is alive targets the new app. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val next = intent.getStringExtra(EXTRA_PACKAGE).orEmpty()
+        if (next.isEmpty() || next == packageName) return
+        packageName = next
+        recreate()
     }
 
     private fun biometricAvailable(): Boolean =

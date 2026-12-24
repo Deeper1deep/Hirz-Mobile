@@ -1,0 +1,102 @@
+package com.deeper.hirz.system
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import com.deeper.hirz.MainActivity
+import com.deeper.hirz.R
+
+/**
+ * Two notifications, both Hirz's own:
+ * a quiet ongoing one that is also the way back in when the icon is hidden,
+ * and a content-free notice that replaces a locked app's notification.
+ */
+object HirzNotifier {
+
+    private const val CHANNEL_STATUS = "hirz_status"
+    private const val CHANNEL_HIDDEN = "hirz_hidden"
+    private const val STATUS_ID = 1001
+    private const val HIDDEN_BASE = 2000
+
+    fun ensureChannels(context: Context) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return
+        val status = NotificationChannel(
+            CHANNEL_STATUS,
+            context.getString(R.string.notif_channel_status),
+            NotificationManager.IMPORTANCE_LOW,
+        ).apply {
+            setShowBadge(false)
+            description = context.getString(R.string.notif_channel_status_body)
+        }
+        val hidden = NotificationChannel(
+            CHANNEL_HIDDEN,
+            context.getString(R.string.notif_channel_hidden),
+            NotificationManager.IMPORTANCE_DEFAULT,
+        ).apply {
+            description = context.getString(R.string.notif_channel_hidden_body)
+        }
+        manager.createNotificationChannel(status)
+        manager.createNotificationChannel(hidden)
+    }
+
+    private fun canNotify(context: Context): Boolean =
+        NotificationManagerCompat.from(context).areNotificationsEnabled()
+
+    private fun openApp(context: Context): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        return PendingIntent.getActivity(
+            context,
+            0,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    /** The ongoing "protection is on" line, and the way back in with no icon. */
+    fun showStatus(context: Context, lockedCount: Int) {
+        if (!canNotify(context)) return
+        ensureChannels(context)
+        val notification = NotificationCompat.Builder(context, CHANNEL_STATUS)
+            .setSmallIcon(R.drawable.ic_launcher)
+            .setContentTitle(context.getString(R.string.notif_status_title))
+            .setContentText(context.getString(R.string.notif_status_text, lockedCount))
+            .setOngoing(true)
+            .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setContentIntent(openApp(context))
+            .build()
+        runCatching { NotificationManagerCompat.from(context).notify(STATUS_ID, notification) }
+    }
+
+    fun hideStatus(context: Context) {
+        runCatching { NotificationManagerCompat.from(context).cancel(STATUS_ID) }
+    }
+
+    /**
+     * Replaces a locked app's notification with one that carries no content:
+     * the app's name and nothing else. The original is cancelled because a
+     * notification listener cannot rewrite another app's notification in place.
+     */
+    fun showHiddenNotice(context: Context, appLabel: String, packageName: String) {
+        if (!canNotify(context)) return
+        ensureChannels(context)
+        val notification = NotificationCompat.Builder(context, CHANNEL_HIDDEN)
+            .setSmallIcon(R.drawable.ic_launcher)
+            .setContentTitle(appLabel)
+            .setContentText(context.getString(R.string.notif_hidden_text))
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(openApp(context))
+            .build()
+        runCatching {
+            NotificationManagerCompat.from(context)
+                .notify(HIDDEN_BASE + (packageName.hashCode() and 0xFFF), notification)
+        }
+    }
+}

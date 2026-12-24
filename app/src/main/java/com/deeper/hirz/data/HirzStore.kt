@@ -1,12 +1,16 @@
 package com.deeper.hirz.data
 
 import android.content.Context
+import android.util.Base64
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
+import java.security.SecureRandom
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 
 data class TrustedPlace(
     val label: String,
@@ -19,7 +23,15 @@ data class TimeWindow(
     val packageName: String,
     val startMinute: Int,
     val endMinute: Int,
-)
+) {
+    fun covers(minuteOfDay: Int): Boolean =
+        if (startMinute <= endMinute) {
+            minuteOfDay in startMinute..endMinute
+        } else {
+            // A window that crosses midnight.
+            minuteOfDay >= startMinute || minuteOfDay <= endMinute
+        }
+}
 
 data class ActivityEntry(
     val at: Long,
@@ -34,7 +46,7 @@ data class HirzState(
     val pinHash: String? = null,
     val autoLockSeconds: Int = 60,
     val hideNotificationContent: Boolean = true,
-    val hideIcon: Boolean = true,
+    val hideIcon: Boolean = false,
     val deadMode: Boolean = true,
     val uninstallGuard: Boolean = false,
     val trustedWifi: Set<String> = emptySet(),
@@ -47,11 +59,13 @@ data class HirzState(
 
 /**
  * Everything Hirz knows lives here: one JSON document in private preferences.
- * No database, no network, no account.
+ * No database, no network, no account. The code is stored as PBKDF2 with a
+ * per-install salt, and failed attempts are rate limited.
  */
 class HirzStore private constructor(context: Context) {
 
-    private val prefs = context.applicationContext.getSharedPreferences("hirz.state", Context.MODE_PRIVATE)
+    private val prefs =
+        context.applicationContext.getSharedPreferences("hirz.state", Context.MODE_PRIVATE)
     private val _state = MutableStateFlow(read())
     val state: StateFlow<HirzState> = _state.asStateFlow()
 
@@ -66,7 +80,7 @@ class HirzStore private constructor(context: Context) {
                 pinHash = json.optString("pinHash").takeIf { it.isNotEmpty() },
                 autoLockSeconds = json.optInt("autoLockSeconds", 60),
                 hideNotificationContent = json.optBoolean("hideNotificationContent", true),
-                hideIcon = json.optBoolean("hideIcon", true),
+                hideIcon = json.optBoolean("hideIcon", false),
                 deadMode = json.optBoolean("deadMode", true),
                 uninstallGuard = json.optBoolean("uninstallGuard", false),
                 trustedWifi = json.optJSONArray("trustedWifi")?.toStringSet() ?: emptySet(),
@@ -117,49 +131,34 @@ class HirzStore private constructor(context: Context) {
             put("deadMode", next.deadMode)
             put("uninstallGuard", next.uninstallGuard)
             put("trustedWifi", JSONArray(next.trustedWifi.toList()))
-            put(
-                "places",
-                JSONArray().apply {
-                    next.places.forEach { place ->
-                        put(
-                            JSONObject().apply {
-                                put("label", place.label)
-                                put("lat", place.latitude)
-                                put("lng", place.longitude)
-                                put("radius", place.radiusMeters.toDouble())
-                            },
-                        )
-                    }
-                },
-            )
-            put(
-                "windows",
-                JSONArray().apply {
-                    next.windows.forEach { window ->
-                        put(
-                            JSONObject().apply {
-                                put("pkg", window.packageName)
-                                put("start", window.startMinute)
-                                put("end", window.endMinute)
-                            },
-                        )
-                    }
-                },
-            )
-            put(
-                "activity",
-                JSONArray().apply {
-                    next.activity.take(MAX_ACTIVITY).forEach { entry ->
-                        put(
-                            JSONObject().apply {
-                                put("at", entry.at)
-                                put("kind", entry.kind.name)
-                                put("pkg", entry.packageName ?: "")
-                            },
-                        )
-                    }
-                },
-            )
+            put("places", JSONArray().apply {
+                next.places.forEach { place ->
+                    put(JSONObject().apply {
+                        put("label", place.label)
+                        put("lat", place.latitude)
+                        put("lng", place.longitude)
+                        put("radius", place.radiusMeters.toDouble())
+                    })
+                }
+            })
+            put("windows", JSONArray().apply {
+                next.windows.forEach { window ->
+                    put(JSONObject().apply {
+                        put("pkg", window.packageName)
+                        put("start", window.startMinute)
+                        put("end", window.endMinute)
+                    })
+                }
+            })
+            put("activity", JSONArray().apply {
+                next.activity.take(MAX_ACTIVITY).forEach { entry ->
+                    put(JSONObject().apply {
+                        put("at", entry.at)
+                        put("kind", entry.kind.name)
+                        put("pkg", entry.packageName ?: "")
+                    })
+                }
+            })
         }
         prefs.edit().putString(KEY, json.toString()).apply()
         _state.value = next
@@ -171,19 +170,64 @@ class HirzStore private constructor(context: Context) {
         write(current.copy(lockedApps = next))
     }
 
-    fun setPin(pin: String) = write(current.copy(pinHash = hash(pin)))
+    fun setPin(pin: String) {
+        val salt = ByteArray(SALT_BYTES).also { SecureRandom().nextBytes(it) }
+        val encoded = "pbkdf2\$" + ITERATIONS + "\$" +
+            Base64.encodeToString(salt, Base64.NO_WRAP) + "\$" +
+            derive(pin, salt, ITERATIONS)
+        clearFailures()
+        write(current.copy(pinHash = encoded))
+    }
 
-    /** First code typed on a fresh install becomes the code. */
+    /**
+     * Checks the code, or sets it on a fresh install. Wrong codes are counted
+     * and locked out, so four digits cannot simply be guessed.
+     */
     fun verifyOrSetPin(pin: String): Boolean {
+        if (lockoutRemainingMs() > 0) return false
         val stored = current.pinHash
         if (stored == null) {
             setPin(pin)
             return true
         }
-        return stored == hash(pin)
+        val parts = stored.split('$')
+        val ok = parts.size == 4 && parts[0] == "pbkdf2" && runCatching {
+            val iterations = parts[1].toInt()
+            val salt = Base64.decode(parts[2], Base64.NO_WRAP)
+            val expected = parts[3]
+            MessageDigest.isEqual(
+                derive(pin, salt, iterations).toByteArray(),
+                expected.toByteArray(),
+            )
+        }.getOrDefault(false)
+        if (ok) clearFailures() else registerFailure()
+        return ok
     }
 
     fun hasPin(): Boolean = current.pinHash != null
+
+    fun lockoutRemainingMs(): Long =
+        (prefs.getLong(KEY_LOCKOUT_UNTIL, 0L) - System.currentTimeMillis()).coerceAtLeast(0L)
+
+    fun failedAttempts(): Int = prefs.getInt(KEY_FAILURES, 0)
+
+    private fun registerFailure(): Long {
+        val attempts = failedAttempts() + 1
+        var lockout = 0L
+        if (attempts >= FREE_ATTEMPTS) {
+            val step = (attempts - FREE_ATTEMPTS).coerceAtMost(5)
+            lockout = (BASE_LOCKOUT_MS shl step).coerceAtMost(MAX_LOCKOUT_MS)
+        }
+        prefs.edit()
+            .putInt(KEY_FAILURES, attempts)
+            .putLong(KEY_LOCKOUT_UNTIL, System.currentTimeMillis() + lockout)
+            .apply()
+        return lockout
+    }
+
+    fun clearFailures() {
+        prefs.edit().putInt(KEY_FAILURES, 0).putLong(KEY_LOCKOUT_UNTIL, 0L).apply()
+    }
 
     fun setAutoLockSeconds(seconds: Int) = write(current.copy(autoLockSeconds = seconds))
 
@@ -207,10 +251,29 @@ class HirzStore private constructor(context: Context) {
     fun removePlace(label: String) =
         write(current.copy(places = current.places.filterNot { it.label == label }))
 
-    fun addWindow(window: TimeWindow) = write(current.copy(windows = current.windows + window))
+    /** A window replaces any identical one, so repeated taps cannot pile up. */
+    fun addWindow(window: TimeWindow) {
+        val without = current.windows.filterNot {
+            it.packageName == window.packageName &&
+                it.startMinute == window.startMinute &&
+                it.endMinute == window.endMinute
+        }
+        write(current.copy(windows = without + window))
+    }
 
-    fun removeWindow(packageName: String) =
-        write(current.copy(windows = current.windows.filterNot { it.packageName == packageName }))
+    fun removeWindow(packageName: String, startMinute: Int, endMinute: Int) {
+        write(
+            current.copy(
+                windows = current.windows.filterNot {
+                    it.packageName == packageName &&
+                        it.startMinute == startMinute &&
+                        it.endMinute == endMinute
+                },
+            ),
+        )
+    }
+
+    fun clearWindows() = write(current.copy(windows = emptyList()))
 
     fun log(kind: ActivityEntry.Kind, packageName: String?) {
         val entry = ActivityEntry(System.currentTimeMillis(), kind, packageName)
@@ -219,15 +282,17 @@ class HirzStore private constructor(context: Context) {
 
     fun clearActivity() = write(current.copy(activity = emptyList()))
 
-    /** Wipes everything Hirz knows. Used by the tests and by "start over". */
+    /** Wipes everything Hirz knows. */
     fun reset() {
         prefs.edit().clear().apply()
         _state.value = HirzState()
     }
 
-    private fun hash(pin: String): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        return digest.digest(pin.toByteArray()).joinToString("") { "%02x".format(it) }
+    private fun derive(pin: String, salt: ByteArray, iterations: Int): String {
+        val spec = PBEKeySpec(pin.toCharArray(), salt, iterations, 256)
+        val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+        val key = factory.generateSecret(spec).encoded
+        return key.joinToString("") { "%02x".format(it) }
     }
 
     private fun JSONArray.toStringSet(): Set<String> =
@@ -235,7 +300,14 @@ class HirzStore private constructor(context: Context) {
 
     companion object {
         private const val KEY = "state"
+        private const val KEY_FAILURES = "failures"
+        private const val KEY_LOCKOUT_UNTIL = "lockoutUntil"
         private const val MAX_ACTIVITY = 200
+        private const val SALT_BYTES = 16
+        private const val ITERATIONS = 120_000
+        private const val FREE_ATTEMPTS = 5
+        private const val BASE_LOCKOUT_MS = 30_000L
+        private const val MAX_LOCKOUT_MS = 5 * 60_000L
 
         @Volatile
         private var instance: HirzStore? = null
@@ -244,5 +316,8 @@ class HirzStore private constructor(context: Context) {
             instance ?: synchronized(this) {
                 instance ?: HirzStore(context).also { instance = it }
             }
+
+        /** A second, independent instance: used by tests to prove data survives. */
+        fun newInstance(context: Context): HirzStore = HirzStore(context)
     }
 }

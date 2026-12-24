@@ -34,6 +34,7 @@ class HirzAccessibilityService : AccessibilityService() {
         lastPackage = packageName
         lastAt = now
 
+        store.log(com.deeper.hirz.data.ActivityEntry.Kind.AUTO_LOCK, packageName)
         startActivity(
             Intent(this, LockActivity::class.java)
                 .putExtra(LockActivity.EXTRA_PACKAGE, packageName)
