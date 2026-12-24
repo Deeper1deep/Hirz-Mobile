@@ -146,12 +146,7 @@ fun RulesScreen(modifier: Modifier = Modifier) {
                                         ),
                                     )
                                 } else {
-                                    val manager = context.getSystemService(
-                                        android.content.Context.LOCATION_SERVICE,
-                                    ) as? LocationManager
-                                    val last = manager?.getLastKnownLocation(
-                                        LocationManager.NETWORK_PROVIDER,
-                                    ) ?: manager?.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                                    val last = Trust.currentLocation(context)
                                     if (last == null) {
                                         message = context.getString(R.string.rules_no_network)
                                     } else {

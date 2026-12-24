@@ -86,6 +86,18 @@ object Trust {
         }
     }
 
+    /** The last known fix, or null when there is no permission or no fix yet. */
+    @SuppressLint("MissingPermission")
+    fun currentLocation(context: Context): android.location.Location? {
+        if (!hasLocationPermission(context)) return null
+        val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            ?: return null
+        return runCatching {
+            manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+                ?: manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+        }.getOrNull()
+    }
+
     fun insideWindow(state: HirzState, packageName: String): Boolean {
         val window = state.windows.firstOrNull { it.packageName == packageName } ?: return false
         val calendar = Calendar.getInstance()
@@ -98,7 +110,7 @@ object Trust {
         }
     }
 
-    private fun hasLocationPermission(context: Context): Boolean =
+    fun hasLocationPermission(context: Context): Boolean =
         context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED ||
             context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
