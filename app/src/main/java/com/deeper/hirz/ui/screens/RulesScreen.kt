@@ -1,6 +1,7 @@
 package com.deeper.hirz.ui.screens
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.location.LocationManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -44,6 +45,7 @@ import com.deeper.hirz.ui.theme.HirzTextFaint
  * Where the lock steps aside: the network the phone is on right now, the place
  * it is in right now, or an app's allowed hours. All of it stays on the device.
  */
+@SuppressLint("MissingPermission") // guarded by SystemAccess.hasLocation
 @Composable
 fun RulesScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
