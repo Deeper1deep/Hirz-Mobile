@@ -1,10 +1,12 @@
 package com.deeper.hirz.ui.screens
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -12,72 +14,132 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.deeper.hirz.R
 import com.deeper.hirz.ui.components.HirzCard
-import com.deeper.hirz.ui.components.HirzPrimaryButton
-import com.deeper.hirz.ui.components.HirzSectionHeader
-import com.deeper.hirz.ui.components.HirzSettingRow
-import com.deeper.hirz.ui.components.HirzStatusPill
+import com.deeper.hirz.ui.components.HirzEmptyState
+import com.deeper.hirz.ui.components.HirzScreen
+import com.deeper.hirz.ui.components.HirzSectionLabel
+import com.deeper.hirz.ui.components.HirzSpacedRow
+import com.deeper.hirz.ui.components.HirzStatCard
+import com.deeper.hirz.ui.components.HirzStatusLine
+import com.deeper.hirz.ui.theme.HirzText
+import com.deeper.hirz.ui.theme.HirzTextDim
+import com.deeper.hirz.ui.theme.HirzTextFaint
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 @Composable
-fun HomeScreen(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp),
-    ) {
-        Spacer(Modifier.height(20.dp))
-        Text(
-            text = stringResource(R.string.home_title),
-            style = MaterialTheme.typography.headlineSmall,
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = stringResource(R.string.home_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(18.dp))
-        HirzStatusPill(text = stringResource(R.string.home_status_off), ok = false)
+fun HomeScreen(
+    modifier: Modifier = Modifier,
+    protectedCount: Int = 0,
+    lockedNow: Int = 0,
+    unlocksToday: Int = 0,
+    protectionOn: Boolean = false,
+) {
+    val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+    val greetingRes =
+        if (hour in 5..16) R.string.home_greeting_morning else R.string.home_greeting_evening
+    val dateLine = SimpleDateFormat("EEEE d MMMM", Locale.getDefault()).format(Date())
 
-        HirzSectionHeader(stringResource(R.string.home_summary_title))
-        HirzCard {
-            HirzSettingRow(
-                title = stringResource(R.string.home_locked_count),
-                subtitle = stringResource(R.string.home_locked_count_value),
+    HirzScreen(modifier) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+        ) {
+            Spacer(Modifier.height(34.dp))
+            Column(Modifier.padding(horizontal = 26.dp)) {
+                Text(
+                    text = dateLine,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = HirzTextFaint,
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = stringResource(greetingRes),
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = HirzText,
+                )
+                Spacer(Modifier.height(14.dp))
+                HirzStatusLine(
+                    text = stringResource(
+                        if (protectionOn) R.string.home_status_on else R.string.home_status_off,
+                    ),
+                    active = protectionOn,
+                )
+            }
+
+            Spacer(Modifier.height(38.dp))
+            HirzCard {
+                Column(Modifier.padding(horizontal = 24.dp, vertical = 26.dp)) {
+                    Text(
+                        text = protectedCount.toString(),
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontSize = 68.sp,
+                            lineHeight = 72.sp,
+                            fontWeight = FontWeight.Light,
+                            letterSpacing = (-2).sp,
+                        ),
+                        color = HirzText,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = stringResource(R.string.home_protected),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = HirzTextDim,
+                    )
+                    Spacer(Modifier.height(22.dp))
+                    Row {
+                        Text(
+                            text = lockedNow.toString(),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = HirzText,
+                        )
+                        Text(
+                            text = " " + stringResource(R.string.home_locked_now),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = HirzTextMuted,
+                        )
+                        Spacer(Modifier.width(16.dp))
+                        Text(
+                            text = unlocksToday.toString(),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = HirzText,
+                        )
+                        Text(
+                            text = " " + stringResource(R.string.home_unlocks_today),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = HirzTextMuted,
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+            HirzSpacedRow(Modifier.padding(horizontal = 26.dp)) {
+                HirzStatCard(
+                    value = stringResource(R.string.home_stat_usage_value),
+                    label = stringResource(R.string.home_stat_usage),
+                    modifier = Modifier.weight(1f),
+                )
+                HirzStatCard(
+                    value = "0",
+                    label = stringResource(R.string.home_stat_refused),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            HirzSectionLabel(stringResource(R.string.home_recent))
+            HirzEmptyState(
+                title = stringResource(R.string.home_recent_empty_title),
+                body = stringResource(R.string.home_recent_empty_body),
             )
+            Spacer(Modifier.height(120.dp))
         }
-
-        HirzSectionHeader(stringResource(R.string.home_steps_title))
-        HirzCard {
-            HirzSettingRow(
-                title = stringResource(R.string.home_perm_accessibility),
-                subtitle = stringResource(R.string.perm_off),
-            )
-            HirzSettingRow(
-                title = stringResource(R.string.home_perm_notifications),
-                subtitle = stringResource(R.string.perm_off),
-            )
-            HirzSettingRow(
-                title = stringResource(R.string.home_perm_location),
-                subtitle = stringResource(R.string.perm_off),
-            )
-            HirzSettingRow(
-                title = stringResource(R.string.home_perm_admin),
-                subtitle = stringResource(R.string.perm_off),
-            )
-        }
-
-        Spacer(Modifier.height(24.dp))
-        HirzPrimaryButton(text = stringResource(R.string.home_enable), onClick = {})
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = stringResource(R.string.home_footer),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(32.dp))
     }
 }

@@ -4,44 +4,68 @@
 
     <string name="nav_home">الرئيسية</string>
     <string name="nav_apps">التطبيقات</string>
-    <string name="nav_rules">القواعد</string>
     <string name="nav_settings">الإعدادات</string>
 
-    <string name="home_title">حِرز</string>
-    <string name="home_subtitle">اقفل تطبيقاتك. عربي بالكامل. ومن غير إنترنت.</string>
+    <string name="home_greeting_morning">صباح الخير</string>
+    <string name="home_greeting_evening">مساء الخير</string>
+    <string name="home_status_on">الحماية مفعّلة</string>
     <string name="home_status_off">الحماية متوقفة</string>
-    <string name="home_summary_title">الملخص</string>
-    <string name="home_locked_count">التطبيقات المقفلة</string>
-    <string name="home_locked_count_value">لم تُضَف تطبيقات بعد</string>
-    <string name="home_steps_title">التشغيل</string>
-    <string name="home_perm_accessibility">خدمة إمكانية الوصول</string>
-    <string name="home_perm_notifications">الوصول إلى الإشعارات</string>
-    <string name="home_perm_location">الموقع (الواي فاي والأماكن)</string>
-    <string name="home_perm_admin">مسؤول الجهاز (حماية من الحذف)</string>
-    <string name="perm_off">غير مفعّل</string>
-    <string name="home_enable">فعّل الحماية</string>
-    <string name="home_footer">كل حاجة بتشتغل على الجهاز نفسه. مفيش حسابات ولا سيرفرات.</string>
+    <string name="home_protected">تطبيقات محميّة</string>
+    <string name="home_locked_now">مقفلة الآن</string>
+    <string name="home_unlocks_today">فتحة اليوم</string>
+    <string name="home_stat_usage">وقت الاستخدام</string>
+    <string name="home_stat_usage_value">—</string>
+    <string name="home_stat_refused">محاولات مرفوضة</string>
+    <string name="home_recent">آخر نشاط</string>
+    <string name="home_recent_empty_title">لا نشاط بعد</string>
+    <string name="home_recent_empty_body">الفتح والمحاولات المرفوضة والقفل التلقائي تظهر هنا. السجل لا يخرج من هذا الجهاز.</string>
 
-    <string name="apps_title">التطبيقات المقفلة</string>
+    <string name="apps_title">التطبيقات</string>
     <string name="apps_subtitle">اختار اللي حِرز يقفله.</string>
-    <string name="apps_empty_title">مفيش تطبيقات مقفلة</string>
-    <string name="apps_empty_body">اختيار التطبيقات هييجي في المرحلة الجاية.</string>
-
-    <string name="rules_title">القواعد</string>
-    <string name="rules_subtitle">إمتى وفين القفل يتنحّى.</string>
-    <string name="rules_wifi">شبكات موثوقة</string>
-    <string name="rules_wifi_sub">افتح من غير قفل على شبكة البيت</string>
-    <string name="rules_place">أماكن موثوقة</string>
-    <string name="rules_place_sub">افتح من غير قفل في مكان تختاره</string>
-    <string name="rules_time">أوقات القفل</string>
-    <string name="rules_time_sub">التطبيق يفتح في ساعات محددة بس</string>
+    <string name="apps_search">ابحث عن تطبيق</string>
+    <string name="apps_group_protected">محميّة</string>
+    <string name="apps_group_open">غير محميّة</string>
+    <string name="apps_placeholder_title">قائمة التطبيقات</string>
+    <string name="apps_placeholder_sub">الاختيار بييجي مع محرّك القفل</string>
+    <string name="apps_empty_title">مفيش تطبيقات محميّة</string>
+    <string name="apps_empty_body">اختار تطبيق وحِرز يطلب الرمز قبل ما يفتح.</string>
 
     <string name="settings_title">الإعدادات</string>
-    <string name="settings_pin">رمز القفل</string>
-    <string name="settings_pin_sub">تغيير الرمز ورمز الاستعادة</string>
+    <string name="settings_version_short">الإصدار الأول</string>
+    <string name="settings_section_security">الحماية</string>
+    <string name="settings_section_privacy">الخصوصية</string>
+    <string name="settings_section_auto">الفتح التلقائي</string>
+    <string name="settings_pin">رمز الدخول</string>
+    <string name="settings_pin_value">٤ أرقام</string>
+    <string name="settings_fingerprint">البصمة</string>
+    <string name="settings_autolock">القفل التلقائي</string>
+    <string name="settings_autolock_value">بعد دقيقة</string>
+    <string name="settings_hide_notifications">إخفاء محتوى الإشعارات</string>
+    <string name="settings_hide_notifications_sub">يظهر اسم التطبيق فقط</string>
+    <string name="settings_hide_icon">إخفاء الأيقونة</string>
+    <string name="settings_hide_icon_sub">يُفتح بالرقم السري</string>
+    <string name="settings_dead_mode">الوضع الميّت</string>
+    <string name="settings_dead_mode_value">مُفعّل</string>
     <string name="settings_update">التحقق من التحديثات</string>
     <string name="settings_update_sub">آخر إصدار من GitHub</string>
     <string name="settings_privacy">الخصوصية</string>
     <string name="settings_privacy_sub">مفيش تتبع، مفيش إعلانات، مفيش حسابات</string>
     <string name="settings_version">الإصدار %1$s</string>
+    <string name="settings_footer">حِرز · بلا إعلانات · بلا حساب · بلا إنترنت</string>
+
+    <string name="value_none">لا شيء</string>
+
+    <string name="rules_title">الفتح التلقائي</string>
+    <string name="rules_subtitle">إمتى وفين القفل يتنحّى.</string>
+    <string name="rules_section_trusted">موثوق</string>
+    <string name="rules_section_time">أوقات القفل</string>
+    <string name="rules_wifi">شبكات الواي فاي</string>
+    <string name="rules_wifi_sub">افتح من غير قفل على شبكة تثق فيها</string>
+    <string name="rules_place">الأماكن</string>
+    <string name="rules_place_sub">افتح من غير قفل في مكان تختاره</string>
+    <string name="rules_time">أوقات القفل</string>
+    <string name="rules_time_sub">التطبيق يفتح في ساعات محددة بس</string>
+    <string name="rules_empty_title">مفيش حاجة موثوقة بعد</string>
+    <string name="rules_empty_body">أضف شبكة أو مكان والقفل يتنحّى هناك.</string>
+    <string name="rules_footer">الشبكات والأماكن الموثوقة محفوظة على الجهاز فقط.</string>
 </resources>
