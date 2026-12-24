@@ -28,6 +28,7 @@ import com.deeper.hirz.ui.components.HirzStatusLine
 import com.deeper.hirz.ui.theme.HirzText
 import com.deeper.hirz.ui.theme.HirzTextDim
 import com.deeper.hirz.ui.theme.HirzTextFaint
+import com.deeper.hirz.ui.theme.HirzTextMuted
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
