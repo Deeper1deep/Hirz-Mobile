@@ -41,9 +41,7 @@ class ScreenshotTest {
     }
 
     @Test
-    fun home() = shot("01-home") {
-        HomeScreen(protectedCount = 7, lockedNow = 3, unlocksToday = 12, protectionOn = true)
-    }
+    fun home() = shot("01-home") { HomeScreen(protectionOn = true) }
 
     @Test
     fun apps() = shot("02-apps") { AppsScreen() }
