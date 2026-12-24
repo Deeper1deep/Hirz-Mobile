@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.deeper.hirz.data.HirzStore
 import com.deeper.hirz.lock.LockActivity
 import com.deeper.hirz.lock.LockGuard
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -58,7 +59,7 @@ class LockActivityTest {
             LockActivity::class.java,
         )
         ActivityScenario.launch<LockActivity>(intent).use { scenario ->
-            scenario.onActivity { activity -> assertTrue(activity.isFinishing) }
+            assertEquals(androidx.lifecycle.Lifecycle.State.DESTROYED, scenario.state)
         }
     }
 }

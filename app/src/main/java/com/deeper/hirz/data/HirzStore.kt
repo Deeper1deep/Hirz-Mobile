@@ -160,7 +160,7 @@ class HirzStore private constructor(context: Context) {
                 }
             })
         }
-        prefs.edit().putString(KEY, json.toString()).apply()
+        prefs.edit().putString(KEY, json.toString()).commit()
         _state.value = next
     }
 
@@ -221,12 +221,12 @@ class HirzStore private constructor(context: Context) {
         prefs.edit()
             .putInt(KEY_FAILURES, attempts)
             .putLong(KEY_LOCKOUT_UNTIL, System.currentTimeMillis() + lockout)
-            .apply()
+            .commit()
         return lockout
     }
 
     fun clearFailures() {
-        prefs.edit().putInt(KEY_FAILURES, 0).putLong(KEY_LOCKOUT_UNTIL, 0L).apply()
+        prefs.edit().putInt(KEY_FAILURES, 0).putLong(KEY_LOCKOUT_UNTIL, 0L).commit()
     }
 
     fun setAutoLockSeconds(seconds: Int) = write(current.copy(autoLockSeconds = seconds))
@@ -284,7 +284,7 @@ class HirzStore private constructor(context: Context) {
 
     /** Wipes everything Hirz knows. */
     fun reset() {
-        prefs.edit().clear().apply()
+        prefs.edit().clear().commit()
         _state.value = HirzState()
     }
 
