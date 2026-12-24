@@ -61,11 +61,27 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            all {
+                it.systemProperty("robolectric.offline", "true")
+                it.systemProperty(
+                    "robolectric.dependency.dir",
+                    layout.buildDirectory.dir("robolectric-deps").get().asFile.absolutePath,
+                )
+                it.dependsOn("prepareRobolectric")
+            }
         }
     }
 }
 
+val robolectricJars: Configuration by configurations.creating
+
+tasks.register<Copy>("prepareRobolectric") {
+    from(robolectricJars)
+    into(layout.buildDirectory.dir("robolectric-deps"))
+}
+
 dependencies {
+    robolectricJars("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
