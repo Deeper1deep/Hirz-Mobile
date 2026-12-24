@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -37,24 +38,29 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.deeper.hirz.R
 import com.deeper.hirz.data.HirzStore
+import com.deeper.hirz.system.SystemAccess
 import com.deeper.hirz.ui.screens.ActivityScreen
+import com.deeper.hirz.ui.screens.AddAppsScreen
 import com.deeper.hirz.ui.screens.AutoLockScreen
-import com.deeper.hirz.ui.screens.AppsScreen
+import com.deeper.hirz.ui.screens.AutomationScreen
+import com.deeper.hirz.ui.screens.HiddenAccessScreen
 import com.deeper.hirz.ui.screens.HomeScreen
 import com.deeper.hirz.ui.screens.LockCodeScreen
+import com.deeper.hirz.ui.screens.NotificationPrivacyScreen
 import com.deeper.hirz.ui.screens.OnboardingScreen
 import com.deeper.hirz.ui.screens.PermissionsScreen
+import com.deeper.hirz.ui.screens.ProtectedAppsScreen
 import com.deeper.hirz.ui.screens.RulesScreen
 import com.deeper.hirz.ui.screens.SettingsScreen
-import com.deeper.hirz.ui.theme.HirzInk
-import com.deeper.hirz.ui.theme.HirzPrimary
-import com.deeper.hirz.ui.theme.HirzTextFaint
+import com.deeper.hirz.ui.screens.TimeWindowsScreen
+import com.deeper.hirz.ui.theme.HirzTheme
 
 private data class HirzTab(val route: String, val labelRes: Int, val icon: ImageVector)
 
 private val tabs = listOf(
     HirzTab("home", R.string.nav_home, Icons.Filled.Home),
     HirzTab("apps", R.string.nav_apps, Icons.Filled.Lock),
+    HirzTab("automation", R.string.nav_automation, Icons.Filled.Place),
     HirzTab("settings", R.string.nav_settings, Icons.Filled.Settings),
 )
 
@@ -67,19 +73,20 @@ fun HirzNavHost() {
     val currentRoute = backStackEntry?.destination?.route
     val startRoute = remember { if (store.hasPin()) "home" else "onboarding" }
     val showBar = currentRoute in tabs.map { it.route }
+    val colors = HirzTheme.colors
 
     Scaffold(
-        containerColor = HirzInk,
+        containerColor = colors.background,
         bottomBar = {
             if (showBar) {
-                Box(Modifier.fillMaxWidth().height(92.dp)) {
+                Box(Modifier.fillMaxWidth().height(88.dp)) {
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .height(92.dp)
+                            .height(88.dp)
                             .background(
                                 Brush.verticalGradient(
-                                    listOf(Color.Transparent, HirzInk.copy(alpha = 0.97f), HirzInk),
+                                    listOf(Color.Transparent, colors.background.copy(alpha = 0.96f), colors.background),
                                 ),
                             ),
                     )
@@ -87,7 +94,7 @@ fun HirzNavHost() {
                         modifier = Modifier
                             .fillMaxWidth()
                             .align(Alignment.BottomCenter)
-                            .padding(bottom = 20.dp),
+                            .padding(bottom = 16.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                     ) {
                         tabs.forEach { tab ->
@@ -103,20 +110,20 @@ fun HirzNavHost() {
                                             restoreState = true
                                         }
                                     }
-                                    .padding(horizontal = 18.dp, vertical = 6.dp),
+                                    .padding(horizontal = 14.dp, vertical = 6.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 Icon(
                                     imageVector = tab.icon,
                                     contentDescription = null,
-                                    tint = if (selected) HirzPrimary else HirzTextFaint,
-                                    modifier = Modifier.size(21.dp),
+                                    tint = if (selected) colors.accent else colors.textSecondary,
+                                    modifier = Modifier.size(22.dp),
                                 )
-                                Spacer(Modifier.height(6.dp))
+                                Spacer(Modifier.height(5.dp))
                                 Text(
                                     text = stringResource(tab.labelRes),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (selected) HirzPrimary else HirzTextFaint,
+                                    color = if (selected) colors.accent else colors.textSecondary,
                                 )
                             }
                         }
@@ -141,27 +148,45 @@ fun HirzNavHost() {
             }
             composable("home") {
                 HomeScreen(
-                    protectionOn = com.deeper.hirz.system.SystemAccess.isAccessibilityEnabled(context),
+                    protectionOn = SystemAccess.isAccessibilityEnabled(context),
                     onOpenActivity = { navController.navigate("activity") },
+                    onOpenApps = { navController.navigate("apps") },
+                    onAddApps = { navController.navigate("add-apps") },
                 )
             }
-            composable("apps") { AppsScreen() }
+            composable("apps") {
+                ProtectedAppsScreen(onAddApps = { navController.navigate("add-apps") })
+            }
+            composable("add-apps") {
+                AddAppsScreen(onDone = { navController.popBackStack() })
+            }
+            composable("automation") {
+                AutomationScreen(
+                    onOpenWifiLocation = { navController.navigate("rules") },
+                    onOpenSchedule = { navController.navigate("time") },
+                )
+            }
             composable("activity") { ActivityScreen() }
+            composable("rules") { RulesScreen() }
+            composable("time") { TimeWindowsScreen() }
+            composable("permissions") {
+                PermissionsScreen(onContinue = { navController.navigate("home") })
+            }
+            composable("notification-privacy") { NotificationPrivacyScreen() }
+            composable("hidden-access") { HiddenAccessScreen() }
             composable("autolock") { AutoLockScreen() }
             composable("lockcode") {
                 LockCodeScreen(onDone = { navController.popBackStack() })
             }
-            composable("rules") { RulesScreen() }
-            composable("permissions") {
-                PermissionsScreen(onContinue = { navController.navigate("home") })
-            }
             composable("settings") {
                 SettingsScreen(
-                    onOpenAutoLock = { navController.navigate("autolock") },
-                    onOpenAutoUnlock = { navController.navigate("rules") },
                     onOpenPermissions = { navController.navigate("permissions") },
-                    onOpenActivity = { navController.navigate("activity") },
+                    onOpenNotificationPrivacy = { navController.navigate("notification-privacy") },
+                    onOpenHiddenAccess = { navController.navigate("hidden-access") },
+                    onOpenAutomation = { navController.navigate("rules") },
+                    onOpenSchedule = { navController.navigate("time") },
                     onOpenLockCode = { navController.navigate("lockcode") },
+                    onOpenAutoLock = { navController.navigate("autolock") },
                 )
             }
         }

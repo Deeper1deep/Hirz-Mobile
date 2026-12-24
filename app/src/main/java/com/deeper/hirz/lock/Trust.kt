@@ -108,9 +108,11 @@ object Trust {
     fun insideWindow(state: HirzState, packageName: String): Boolean {
         val calendar = Calendar.getInstance()
         val now = calendar.get(Calendar.HOUR_OF_DAY) * 60 + calendar.get(Calendar.MINUTE)
+        // Calendar counts Sunday as 1; the mask counts Monday as 0.
+        val day = (calendar.get(Calendar.DAY_OF_WEEK) + 5) % 7
         return state.windows
             .filter { it.packageName == packageName }
-            .any { it.covers(now) }
+            .any { it.covers(now, day) }
     }
 
     fun hasLocationPermission(context: Context): Boolean =

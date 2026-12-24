@@ -19,18 +19,33 @@ data class TrustedPlace(
     val radiusMeters: Float = 150f,
 )
 
+/**
+ * An allowed period for one app. [days] is a bit mask, Monday first, so a rule
+ * can be weekdays only, a single day, or every day.
+ */
 data class TimeWindow(
     val packageName: String,
     val startMinute: Int,
     val endMinute: Int,
+    val days: Int = ALL_DAYS,
 ) {
-    fun covers(minuteOfDay: Int): Boolean =
-        if (startMinute <= endMinute) {
+    fun covers(minuteOfDay: Int, dayIndex: Int = 0): Boolean {
+        if (days and (1 shl dayIndex) == 0) return false
+        return if (startMinute <= endMinute) {
             minuteOfDay in startMinute..endMinute
         } else {
             // A window that crosses midnight.
             minuteOfDay >= startMinute || minuteOfDay <= endMinute
         }
+    }
+
+    fun dayLabels(): String = (0 until 7)
+        .filter { days and (1 shl it) != 0 }
+        .joinToString("")
+
+    companion object {
+        const val ALL_DAYS = 0b1111111
+    }
 }
 
 data class ActivityEntry(
@@ -102,6 +117,7 @@ class HirzStore private constructor(context: Context) {
                             packageName = item.optString("pkg"),
                             startMinute = item.optInt("start"),
                             endMinute = item.optInt("end"),
+                            days = item.optInt("days", TimeWindow.ALL_DAYS),
                         )
                     }
                 } ?: emptyList(),
@@ -147,6 +163,7 @@ class HirzStore private constructor(context: Context) {
                         put("pkg", window.packageName)
                         put("start", window.startMinute)
                         put("end", window.endMinute)
+                        put("days", window.days)
                     })
                 }
             })

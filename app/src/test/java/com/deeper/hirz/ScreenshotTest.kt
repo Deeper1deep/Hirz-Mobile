@@ -3,7 +3,10 @@ package com.deeper.hirz
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
-import com.deeper.hirz.ui.screens.AppsScreen
+import com.deeper.hirz.ui.screens.AddAppsScreen
+import com.deeper.hirz.ui.screens.AutomationScreen
+import com.deeper.hirz.ui.screens.ProtectedAppsScreen
+import com.deeper.hirz.ui.screens.TimeWindowsScreen
 import com.deeper.hirz.ui.screens.HomeScreen
 import com.deeper.hirz.ui.screens.RulesScreen
 import com.deeper.hirz.ui.screens.SettingsScreen
@@ -44,7 +47,16 @@ class ScreenshotTest {
     fun home() = shot("01-home") { HomeScreen(protectionOn = true) }
 
     @Test
-    fun apps() = shot("02-apps") { AppsScreen() }
+    fun apps() = shot("02-apps") { ProtectedAppsScreen() }
+
+    @Test
+    fun addApps() = shot("05-add-apps") { AddAppsScreen() }
+
+    @Test
+    fun automation() = shot("06-automation") { AutomationScreen() }
+
+    @Test
+    fun timeWindows() = shot("07-time") { TimeWindowsScreen() }
 
     @Test
     fun settings() = shot("03-settings") { SettingsScreen() }
