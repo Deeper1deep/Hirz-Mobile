@@ -117,4 +117,13 @@
     <string name="rules_add_place">Add this place</string>
     <string name="rules_no_network">No network name available. Location permission is needed to read it.</string>
     <string name="rules_remove">Remove</string>
+    <string name="lockcode_current">Enter the current code</string>
+    <string name="lockcode_hint">Four digits, kept hashed on this device.</string>
+    <string name="lockcode_footer">Forgetting the code means reinstalling Hirz.</string>
+    <string name="settings_uninstall_guard">Uninstall guard</string>
+    <string name="settings_uninstall_guard_sub">Needs device admin</string>
+    <string name="rules_window_from">From</string>
+    <string name="rules_window_to">To</string>
+    <string name="rules_window_add">Suspend locks in these hours</string>
+    <string name="rules_window_note">Applies to every locked app.</string>
 </resources>

@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import com.deeper.hirz.R
 import com.deeper.hirz.data.HirzStore
 import com.deeper.hirz.data.TrustedPlace
+import com.deeper.hirz.data.TimeWindow
+import com.deeper.hirz.ui.formatCount
 import com.deeper.hirz.lock.Trust
 import com.deeper.hirz.system.SystemAccess
 import com.deeper.hirz.ui.components.HirzCard
@@ -47,11 +49,27 @@ import com.deeper.hirz.ui.theme.HirzTextFaint
  */
 @SuppressLint("MissingPermission") // guarded by SystemAccess.hasLocation
 @Composable
+private fun Stepper(hour: Int, onChange: (Int) -> Unit) {
+    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        HirzSoftButton(text = "-", onClick = { onChange(-1) })
+        Text(
+            text = "${formatCount(hour)}:00",
+            style = MaterialTheme.typography.titleMedium,
+            color = com.deeper.hirz.ui.theme.HirzText,
+            modifier = Modifier.padding(horizontal = 12.dp),
+        )
+        HirzSoftButton(text = "+", onClick = { onChange(1) })
+    }
+}
+
+@Composable
 fun RulesScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val store = remember { HirzStore.get(context) }
     val state by store.state.collectAsState()
     var message by remember { mutableStateOf<String?>(null) }
+    var fromHour by remember { mutableStateOf(23) }
+    var toHour by remember { mutableStateOf(6) }
     val currentSsid = remember(state.trustedWifi) { Trust.currentSsid(context) }
 
     val locationLauncher = rememberLauncherForActivityResult(
@@ -139,7 +157,7 @@ fun RulesScreen(modifier: Modifier = Modifier) {
                                     } else {
                                         store.addPlace(
                                             TrustedPlace(
-                                                label = "المنزل",
+                                                label = "\u0645\u0643\u0627\u0646 " + (state.places.size + 1),
                                                 latitude = last.latitude,
                                                 longitude = last.longitude,
                                             ),
@@ -165,6 +183,55 @@ fun RulesScreen(modifier: Modifier = Modifier) {
                 }
             }
 
+            HirzSectionLabel(stringResource(R.string.rules_section_time))
+            HirzCard {
+                HirzRow(
+                    title = stringResource(R.string.rules_window_from),
+                    leading = { HirzTile(letter = "\u0645") },
+                    trailing = { Stepper(fromHour) { fromHour = (fromHour + it + 24) % 24 } },
+                    divider = false,
+                )
+                HirzRow(
+                    title = stringResource(R.string.rules_window_to),
+                    leading = { HirzTile(letter = "\u0625") },
+                    trailing = { Stepper(toHour) { toHour = (toHour + it + 24) % 24 } },
+                )
+                HirzRow(
+                    title = stringResource(R.string.rules_window_add),
+                    subtitle = stringResource(R.string.rules_window_note),
+                    leading = { HirzTile(letter = "\u0633") },
+                    trailing = {
+                        HirzSoftButton(
+                            text = stringResource(R.string.permissions_grant),
+                            onClick = {
+                                state.lockedApps.forEach { packageName ->
+                                    store.addWindow(
+                                        TimeWindow(
+                                            packageName = packageName,
+                                            startMinute = fromHour * 60,
+                                            endMinute = toHour * 60,
+                                        ),
+                                    )
+                                }
+                            },
+                        )
+                    },
+                )
+            }
+            if (state.windows.isNotEmpty()) {
+                HirzCard {
+                    state.windows.groupBy { it.packageName }.forEach { (packageName, windows) ->
+                        HirzRow(
+                            title = packageName,
+                            subtitle = windows.joinToString(" · ") {
+                                "${it.startMinute / 60}:00 - ${it.endMinute / 60}:00"
+                            },
+                            leading = { HirzTile(letter = "\u2713") },
+                            divider = false,
+                        )
+                    }
+                }
+            }
             HirzSectionLabel(stringResource(R.string.rules_section_time))
             HirzCard {
                 HirzRow(

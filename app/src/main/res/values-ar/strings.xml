@@ -117,4 +117,13 @@
     <string name="rules_add_place">أضف المكان ده</string>
     <string name="rules_no_network">مفيش اسم شبكة متاح. محتاج صلاحية الموقع عشان يقرأه.</string>
     <string name="rules_remove">إزالة</string>
+    <string name="lockcode_current">اكتب الرمز الحالي</string>
+    <string name="lockcode_hint">٤ أرقام، محفوظة مشفّرة على الجهاز.</string>
+    <string name="lockcode_footer">لو نسيت الرمز، لازم تعيد تثبيت حِرز.</string>
+    <string name="settings_uninstall_guard">حماية من الحذف</string>
+    <string name="settings_uninstall_guard_sub">تحتاج صلاحية مسؤول الجهاز</string>
+    <string name="rules_window_from">من</string>
+    <string name="rules_window_to">إلى</string>
+    <string name="rules_window_add">أوقف القفل في الساعات دي</string>
+    <string name="rules_window_note">بيتطبّق على كل التطبيقات المقفلة.</string>
 </resources>

@@ -9,6 +9,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -17,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.deeper.hirz.R
 import com.deeper.hirz.data.HirzStore
 import com.deeper.hirz.system.IconHider
+import com.deeper.hirz.system.SystemAccess
 import com.deeper.hirz.ui.components.HirzCard
 import com.deeper.hirz.ui.components.HirzChevron
 import com.deeper.hirz.ui.components.HirzFooterNote
@@ -40,6 +43,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val store = remember { HirzStore.get(context) }
     val state by store.state.collectAsState()
+    var adminActive by remember { mutableStateOf(SystemAccess.isDeviceAdmin(context)) }
 
     HirzScreen(modifier) {
         Column(
@@ -78,6 +82,34 @@ fun SettingsScreen(
                         HirzChevron()
                     },
                     onClick = onOpenAutoUnlock,
+                )
+                HirzRow(
+                    title = stringResource(R.string.settings_uninstall_guard),
+                    subtitle = stringResource(R.string.settings_uninstall_guard_sub),
+                    leading = { HirzTile(letter = "\u062D") },
+                    trailing = {
+                        HirzSwitch(
+                            checked = adminActive,
+                            onCheckedChange = { wanted ->
+                                if (wanted) {
+                                    runCatching { context.startActivity(SystemAccess.deviceAdminIntent(context)) }
+                                } else {
+                                    runCatching {
+                                        val manager = context.getSystemService(
+                                            android.content.Context.DEVICE_POLICY_SERVICE,
+                                        ) as? android.app.admin.DevicePolicyManager
+                                        manager?.removeActiveAdmin(
+                                            android.content.ComponentName(
+                                                context,
+                                                com.deeper.hirz.admin.HirzDeviceAdminReceiver::class.java,
+                                            ),
+                                        )
+                                    }
+                                }
+                                adminActive = SystemAccess.isDeviceAdmin(context)
+                            },
+                        )
+                    },
                 )
                 HirzRow(
                     title = stringResource(R.string.settings_permissions),

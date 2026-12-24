@@ -40,6 +40,7 @@ import com.deeper.hirz.data.HirzStore
 import com.deeper.hirz.ui.screens.ActivityScreen
 import com.deeper.hirz.ui.screens.AppsScreen
 import com.deeper.hirz.ui.screens.HomeScreen
+import com.deeper.hirz.ui.screens.LockCodeScreen
 import com.deeper.hirz.ui.screens.OnboardingScreen
 import com.deeper.hirz.ui.screens.PermissionsScreen
 import com.deeper.hirz.ui.screens.RulesScreen
@@ -142,6 +143,9 @@ fun HirzNavHost() {
             }
             composable("apps") { AppsScreen() }
             composable("activity") { ActivityScreen() }
+            composable("lockcode") {
+                LockCodeScreen(onDone = { navController.popBackStack() })
+            }
             composable("rules") { RulesScreen() }
             composable("permissions") {
                 PermissionsScreen(onContinue = { navController.navigate("home") })
@@ -151,7 +155,7 @@ fun HirzNavHost() {
                     onOpenAutoUnlock = { navController.navigate("rules") },
                     onOpenPermissions = { navController.navigate("permissions") },
                     onOpenActivity = { navController.navigate("activity") },
-                    onOpenLockCode = { navController.navigate("permissions") },
+                    onOpenLockCode = { navController.navigate("lockcode") },
                 )
             }
         }
