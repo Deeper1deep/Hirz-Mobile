@@ -38,8 +38,8 @@ class ScreenshotTest {
         Locale.setDefault(Locale.forLanguageTag("ar"))
     }
 
-    private fun shot(name: String, content: @Composable () -> Unit) {
-        compose.setContent { HirzTheme { content() } }
+    private fun shot(name: String, dark: Boolean = false, content: @Composable () -> Unit) {
+        compose.setContent { HirzTheme(darkTheme = dark) { content() } }
         compose.onRoot().captureRoboImage("build/screenshots/$name.png")
     }
 
@@ -47,7 +47,15 @@ class ScreenshotTest {
     fun home() = shot("01-home") { HomeScreen(protectionOn = true) }
 
     @Test
+    fun homeDark() = shot("01b-home-dark", dark = true) {
+        HomeScreen(protectionOn = true)
+    }
+
+    @Test
     fun apps() = shot("02-apps") { ProtectedAppsScreen() }
+
+    @Test
+    fun settingsDark() = shot("03b-settings-dark", dark = true) { SettingsScreen() }
 
     @Test
     fun addApps() = shot("05-add-apps") { AddAppsScreen() }
