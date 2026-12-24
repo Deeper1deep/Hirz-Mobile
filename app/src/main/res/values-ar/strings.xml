@@ -11,10 +11,9 @@
     <string name="home_status_on">الحماية مفعّلة</string>
     <string name="home_status_off">الحماية متوقفة</string>
     <string name="home_protected">تطبيقات محميّة</string>
-    <string name="home_locked_now">مقفلة الآن</string>
     <string name="home_unlocks_today">فتحة اليوم</string>
-    <string name="home_stat_usage">وقت الاستخدام</string>
-    <string name="home_stat_usage_value">—</string>
+    <string name="home_refused_today">محاولة مرفوضة</string>
+    <string name="home_stat_hidden">إشعارات مخفية</string>
     <string name="home_stat_refused">محاولات مرفوضة</string>
     <string name="home_recent">آخر نشاط</string>
     <string name="home_recent_empty_title">لا نشاط بعد</string>
@@ -25,10 +24,49 @@
     <string name="apps_search">ابحث عن تطبيق</string>
     <string name="apps_group_protected">محميّة</string>
     <string name="apps_group_open">غير محميّة</string>
-    <string name="apps_placeholder_title">قائمة التطبيقات</string>
-    <string name="apps_placeholder_sub">الاختيار بييجي مع محرّك القفل</string>
-    <string name="apps_empty_title">مفيش تطبيقات محميّة</string>
-    <string name="apps_empty_body">اختار تطبيق وحِرز يطلب الرمز قبل ما يفتح.</string>
+    <string name="apps_locked_now">مقفل</string>
+    <string name="apps_open">غير مقفل</string>
+    <string name="apps_nothing_found">مفيش تطبيق بالاسم ده.</string>
+    <string name="apps_count">%1$s من %2$s تطبيقًا محميًّا</string>
+
+    <string name="activity_title">سجل النشاط</string>
+    <string name="activity_subtitle">على هذا الجهاز فقط</string>
+    <string name="activity_unlocked">فُتح</string>
+    <string name="activity_refused">محاولة مرفوضة</string>
+    <string name="activity_autolock">قُفل تلقائيًا</string>
+    <string name="activity_hidden">أُخفي إشعار</string>
+    <string name="activity_footer">السجل محفوظ على الجهاز ويمكن مسحه في أي وقت.</string>
+
+    <string name="permissions_title">الصلاحيات</string>
+    <string name="permissions_count">%1$s من %2$s ممنوحة</string>
+    <string name="permissions_accessibility">إمكانية الوصول</string>
+    <string name="permissions_accessibility_body">ليعرف حِرز أي تطبيق فُتح.</string>
+    <string name="permissions_overlay">الوصول إلى الإشعارات</string>
+    <string name="permissions_overlay_body">حتى لا يُظهر التطبيق المقفل محتواه.</string>
+    <string name="permissions_location">الموقع</string>
+    <string name="permissions_location_body">لشبكات الواي فاي والأماكن الموثوقة.</string>
+    <string name="permissions_battery">استثناء البطارية</string>
+    <string name="permissions_battery_body">حتى لا يوقف النظام القفل.</string>
+    <string name="permissions_admin">مسؤول الجهاز</string>
+    <string name="permissions_admin_body">يجعل الحذف السريع أصعب.</string>
+    <string name="permissions_post_notifications">الإشعارات</string>
+    <string name="permissions_post_notifications_body">حِرز يستخدمها لحالته فقط.</string>
+    <string name="permissions_granted">ممنوحة</string>
+    <string name="permissions_grant">منح</string>
+    <string name="permissions_footer">كل حاجة بتشتغل على الجهاز. مفيش حساب ولا سيرفر ولا تتبع.</string>
+    <string name="permissions_continue">متابعة</string>
+
+    <string name="onboarding_title">قفلٌ هادئ لتطبيقاتك.</string>
+    <string name="onboarding_point_one">يقفل التطبيقات اللي تختارها بالرمز أو البصمة</string>
+    <string name="onboarding_point_two">يتنحّى على شبكتك أو في مكان تثق فيه</string>
+    <string name="onboarding_point_three">يخفي محتوى الإشعارات عن الشاشة</string>
+    <string name="onboarding_start">ابدأ</string>
+    <string name="onboarding_footer">بلا إعلانات. بلا حساب. بلا إنترنت.</string>
+    <string name="pin_setup_title">اختار رمز</string>
+    <string name="pin_setup_body">٤ أرقام. تقدر تضيف بصمة بعدين.</string>
+    <string name="pin_confirm_title">أعد الرمز</string>
+    <string name="pin_confirm_body">اكتب نفس الأربع أرقام تاني.</string>
+    <string name="pin_mismatch">الرمزان مختلفان. جرّب تاني.</string>
 
     <string name="settings_title">الإعدادات</string>
     <string name="settings_version_short">الإصدار الأول</string>
@@ -37,20 +75,16 @@
     <string name="settings_section_auto">الفتح التلقائي</string>
     <string name="settings_pin">رمز الدخول</string>
     <string name="settings_pin_value">٤ أرقام</string>
-    <string name="settings_fingerprint">البصمة</string>
     <string name="settings_autolock">القفل التلقائي</string>
-    <string name="settings_autolock_value">بعد دقيقة</string>
+    <string name="settings_autolock_seconds">بعد %1$s ثانية</string>
+    <string name="settings_permissions">الصلاحيات</string>
+    <string name="settings_activity">سجل النشاط</string>
     <string name="settings_hide_notifications">إخفاء محتوى الإشعارات</string>
     <string name="settings_hide_notifications_sub">يظهر اسم التطبيق فقط</string>
     <string name="settings_hide_icon">إخفاء الأيقونة</string>
     <string name="settings_hide_icon_sub">يُفتح بالرقم السري</string>
     <string name="settings_dead_mode">الوضع الميّت</string>
     <string name="settings_dead_mode_value">مُفعّل</string>
-    <string name="settings_update">التحقق من التحديثات</string>
-    <string name="settings_update_sub">آخر إصدار من GitHub</string>
-    <string name="settings_privacy">الخصوصية</string>
-    <string name="settings_privacy_sub">مفيش تتبع، مفيش إعلانات، مفيش حسابات</string>
-    <string name="settings_version">الإصدار %1$s</string>
     <string name="settings_footer">حِرز · بلا إعلانات · بلا حساب · بلا إنترنت</string>
 
     <string name="value_none">لا شيء</string>
@@ -68,9 +102,19 @@
     <string name="rules_empty_title">مفيش حاجة موثوقة بعد</string>
     <string name="rules_empty_body">أضف شبكة أو مكان والقفل يتنحّى هناك.</string>
     <string name="rules_footer">الشبكات والأماكن الموثوقة محفوظة على الجهاز فقط.</string>
+
     <string name="accessibility_label">حماية حِرز</string>
     <string name="accessibility_description">حِرز بيستخدم الصلاحية دي عشان يعرف أي تطبيق اتفتح ويطلب الرمز. مش بيقرأ حاجة من الشاشة.</string>
-    <string name="lock_biometric_title">Unlock Hirz</string>
-    <string name="lock_use_pin">Use the code</string>
-    <string name="lock_wrong_pin">Wrong code</string>
+    <string name="notification_listener_label">إشعارات حِرز</string>
+    <string name="lock_biometric_title">افتح حِرز</string>
+    <string name="lock_use_pin">استخدم الرمز</string>
+    <string name="lock_wrong_pin">الرمز غير صحيح</string>
+    <string name="lock_biometric_short">بصمة</string>
+    <string name="dead_title">تعذّر فتح التطبيق</string>
+    <string name="dead_body">حدث خطأ غير متوقع. أعد المحاولة بعد قليل.</string>
+    <string name="dead_close">إغلاق</string>
+    <string name="rules_trust_current">وثّق الشبكة اللي أنا عليها</string>
+    <string name="rules_add_place">أضف المكان ده</string>
+    <string name="rules_no_network">مفيش اسم شبكة متاح. محتاج صلاحية الموقع عشان يقرأه.</string>
+    <string name="rules_remove">إزالة</string>
 </resources>

@@ -4,18 +4,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.deeper.hirz.R
+import com.deeper.hirz.data.HirzStore
+import com.deeper.hirz.system.IconHider
 import com.deeper.hirz.ui.components.HirzCard
 import com.deeper.hirz.ui.components.HirzChevron
 import com.deeper.hirz.ui.components.HirzFooterNote
@@ -26,15 +27,19 @@ import com.deeper.hirz.ui.components.HirzSectionLabel
 import com.deeper.hirz.ui.components.HirzSwitch
 import com.deeper.hirz.ui.components.HirzTile
 import com.deeper.hirz.ui.components.HirzValue
+import com.deeper.hirz.ui.formatCount
 
 @Composable
 fun SettingsScreen(
     modifier: Modifier = Modifier,
     onOpenAutoUnlock: () -> Unit = {},
+    onOpenPermissions: () -> Unit = {},
+    onOpenActivity: () -> Unit = {},
+    onOpenLockCode: () -> Unit = {},
 ) {
-    var fingerprint by remember { mutableStateOf(true) }
-    var hideNotifications by remember { mutableStateOf(true) }
-    var hideIcon by remember { mutableStateOf(true) }
+    val context = LocalContext.current
+    val store = remember { HirzStore.get(context) }
+    val state by store.state.collectAsState()
 
     HirzScreen(modifier) {
         Column(
@@ -58,21 +63,27 @@ fun SettingsScreen(
                         HirzChevron()
                     },
                     divider = false,
-                )
-                HirzRow(
-                    title = stringResource(R.string.settings_fingerprint),
-                    leading = { HirzTile(letter = "\u0628") },
-                    trailing = {
-                        HirzSwitch(checked = fingerprint, onCheckedChange = { fingerprint = it })
-                    },
+                    onClick = onOpenLockCode,
                 )
                 HirzRow(
                     title = stringResource(R.string.settings_autolock),
                     leading = { HirzTile(letter = "\u0642") },
                     trailing = {
-                        HirzValue(stringResource(R.string.settings_autolock_value))
+                        HirzValue(
+                            stringResource(
+                                R.string.settings_autolock_seconds,
+                                formatCount(state.autoLockSeconds),
+                            ),
+                        )
                         HirzChevron()
                     },
+                    onClick = onOpenAutoUnlock,
+                )
+                HirzRow(
+                    title = stringResource(R.string.settings_permissions),
+                    leading = { HirzTile(letter = "\u0635") },
+                    trailing = { HirzChevron() },
+                    onClick = onOpenPermissions,
                 )
             }
 
@@ -84,8 +95,8 @@ fun SettingsScreen(
                     leading = { HirzTile(letter = "\u062E") },
                     trailing = {
                         HirzSwitch(
-                            checked = hideNotifications,
-                            onCheckedChange = { hideNotifications = it },
+                            checked = state.hideNotificationContent,
+                            onCheckedChange = { store.setHideNotificationContent(it) },
                         )
                     },
                     divider = false,
@@ -94,15 +105,31 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_hide_icon),
                     subtitle = stringResource(R.string.settings_hide_icon_sub),
                     leading = { HirzTile(letter = "\u0623") },
-                    trailing = { HirzSwitch(checked = hideIcon, onCheckedChange = { hideIcon = it }) },
+                    trailing = {
+                        HirzSwitch(
+                            checked = state.hideIcon,
+                            onCheckedChange = {
+                                store.setHideIcon(it)
+                                IconHider.setVisible(context, !it)
+                            },
+                        )
+                    },
                 )
                 HirzRow(
                     title = stringResource(R.string.settings_dead_mode),
                     leading = { HirzTile(letter = "\u0645") },
                     trailing = {
-                        HirzValue(stringResource(R.string.settings_dead_mode_value))
-                        HirzChevron()
+                        HirzSwitch(
+                            checked = state.deadMode,
+                            onCheckedChange = { store.setDeadMode(it) },
+                        )
                     },
+                )
+                HirzRow(
+                    title = stringResource(R.string.settings_activity),
+                    leading = { HirzTile(letter = "\u0633") },
+                    trailing = { HirzChevron() },
+                    onClick = onOpenActivity,
                 )
             }
 
@@ -112,7 +139,13 @@ fun SettingsScreen(
                     title = stringResource(R.string.rules_wifi),
                     leading = { HirzTile(letter = "\u0648") },
                     trailing = {
-                        HirzValue(stringResource(R.string.value_none))
+                        HirzValue(
+                            if (state.trustedWifi.isEmpty()) {
+                                stringResource(R.string.value_none)
+                            } else {
+                                formatCount(state.trustedWifi.size)
+                            },
+                        )
                         HirzChevron()
                     },
                     divider = false,
@@ -122,7 +155,13 @@ fun SettingsScreen(
                     title = stringResource(R.string.rules_place),
                     leading = { HirzTile(letter = "\u0645") },
                     trailing = {
-                        HirzValue(stringResource(R.string.value_none))
+                        HirzValue(
+                            if (state.places.isEmpty()) {
+                                stringResource(R.string.value_none)
+                            } else {
+                                formatCount(state.places.size)
+                            },
+                        )
                         HirzChevron()
                     },
                     onClick = onOpenAutoUnlock,

@@ -11,10 +11,9 @@
     <string name="home_status_on">Protection is on</string>
     <string name="home_status_off">Protection is off</string>
     <string name="home_protected">Protected apps</string>
-    <string name="home_locked_now">locked now</string>
     <string name="home_unlocks_today">unlocks today</string>
-    <string name="home_stat_usage">Screen time</string>
-    <string name="home_stat_usage_value">—</string>
+    <string name="home_refused_today">refused today</string>
+    <string name="home_stat_hidden">Notifications hidden</string>
     <string name="home_stat_refused">Refused attempts</string>
     <string name="home_recent">Recent activity</string>
     <string name="home_recent_empty_title">Nothing yet</string>
@@ -25,10 +24,49 @@
     <string name="apps_search">Search apps</string>
     <string name="apps_group_protected">Protected</string>
     <string name="apps_group_open">Not protected</string>
-    <string name="apps_placeholder_title">App list</string>
-    <string name="apps_placeholder_sub">The picker arrives with the lock engine</string>
-    <string name="apps_empty_title">No protected apps yet</string>
-    <string name="apps_empty_body">Pick an app and Hirz asks for the code before it opens.</string>
+    <string name="apps_locked_now">Locked</string>
+    <string name="apps_open">Not locked</string>
+    <string name="apps_nothing_found">No app matches that name.</string>
+    <string name="apps_count">%1$s of %2$s apps protected</string>
+
+    <string name="activity_title">Activity</string>
+    <string name="activity_subtitle">On this device only</string>
+    <string name="activity_unlocked">Unlocked</string>
+    <string name="activity_refused">Refused attempt</string>
+    <string name="activity_autolock">Auto locked</string>
+    <string name="activity_hidden">Notification hidden</string>
+    <string name="activity_footer">This log is stored on the phone and can be cleared at any time.</string>
+
+    <string name="permissions_title">Permissions</string>
+    <string name="permissions_count">%1$s of %2$s granted</string>
+    <string name="permissions_accessibility">Accessibility</string>
+    <string name="permissions_accessibility_body">So Hirz knows which app came to the front.</string>
+    <string name="permissions_overlay">Notification access</string>
+    <string name="permissions_overlay_body">So a locked app cannot show its content.</string>
+    <string name="permissions_location">Location</string>
+    <string name="permissions_location_body">For trusted Wi-Fi and trusted places.</string>
+    <string name="permissions_battery">Battery exemption</string>
+    <string name="permissions_battery_body">So the system does not stop the lock.</string>
+    <string name="permissions_admin">Device admin</string>
+    <string name="permissions_admin_body">Makes a quick uninstall harder.</string>
+    <string name="permissions_post_notifications">Notifications</string>
+    <string name="permissions_post_notifications_body">Hirz only uses this for its own status.</string>
+    <string name="permissions_granted">Granted</string>
+    <string name="permissions_grant">Grant</string>
+    <string name="permissions_footer">Everything runs on this phone. No account, no server, no tracking.</string>
+    <string name="permissions_continue">Continue</string>
+
+    <string name="onboarding_title">A quiet lock for your apps.</string>
+    <string name="onboarding_point_one">Locks the apps you choose with a code or fingerprint</string>
+    <string name="onboarding_point_two">Steps aside on your own Wi-Fi or at a place you trust</string>
+    <string name="onboarding_point_three">Keeps notification content off the screen</string>
+    <string name="onboarding_start">Start</string>
+    <string name="onboarding_footer">No ads. No account. No internet.</string>
+    <string name="pin_setup_title">Choose a code</string>
+    <string name="pin_setup_body">Four digits. You can add a fingerprint later.</string>
+    <string name="pin_confirm_title">Repeat the code</string>
+    <string name="pin_confirm_body">Type the same four digits once more.</string>
+    <string name="pin_mismatch">The two codes are different. Try again.</string>
 
     <string name="settings_title">Settings</string>
     <string name="settings_version_short">First release</string>
@@ -37,20 +75,16 @@
     <string name="settings_section_auto">Auto unlock</string>
     <string name="settings_pin">Lock code</string>
     <string name="settings_pin_value">4 digits</string>
-    <string name="settings_fingerprint">Fingerprint</string>
     <string name="settings_autolock">Auto lock</string>
-    <string name="settings_autolock_value">After a minute</string>
+    <string name="settings_autolock_seconds">After %1$s seconds</string>
+    <string name="settings_permissions">Permissions</string>
+    <string name="settings_activity">Activity log</string>
     <string name="settings_hide_notifications">Hide notification content</string>
     <string name="settings_hide_notifications_sub">App name only</string>
     <string name="settings_hide_icon">Hide the icon</string>
     <string name="settings_hide_icon_sub">Open it with the secret code</string>
     <string name="settings_dead_mode">Dead mode</string>
     <string name="settings_dead_mode_value">On</string>
-    <string name="settings_update">Check for updates</string>
-    <string name="settings_update_sub">Latest release from GitHub</string>
-    <string name="settings_privacy">Privacy</string>
-    <string name="settings_privacy_sub">No tracking, no ads, no accounts</string>
-    <string name="settings_version">Version %1$s</string>
     <string name="settings_footer">Hirz · no ads · no account · no internet</string>
 
     <string name="value_none">None</string>
@@ -68,9 +102,19 @@
     <string name="rules_empty_title">Nothing trusted yet</string>
     <string name="rules_empty_body">Add a network or a place and the lock steps aside there.</string>
     <string name="rules_footer">Trusted networks and places are stored on this device only.</string>
+
     <string name="accessibility_label">Hirz protection</string>
     <string name="accessibility_description">Hirz uses this to see which app came to the front so it can ask for your code. It never reads what is on the screen.</string>
+    <string name="notification_listener_label">Hirz notifications</string>
     <string name="lock_biometric_title">Unlock Hirz</string>
     <string name="lock_use_pin">Use the code</string>
     <string name="lock_wrong_pin">Wrong code</string>
+    <string name="lock_biometric_short">Fingerprint</string>
+    <string name="dead_title">This app could not open</string>
+    <string name="dead_body">Something went wrong. Try again later.</string>
+    <string name="dead_close">Close</string>
+    <string name="rules_trust_current">Trust the network I am on</string>
+    <string name="rules_add_place">Add this place</string>
+    <string name="rules_no_network">No network name available. Location permission is needed to read it.</string>
+    <string name="rules_remove">Remove</string>
 </resources>
