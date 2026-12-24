@@ -62,26 +62,23 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             all {
-                it.systemProperty("robolectric.offline", "true")
+                // Fetch the Android runtime jar from a mirror: Maven Central
+                // rate-limits shared CI addresses.
                 it.systemProperty(
-                    "robolectric.dependency.dir",
-                    layout.buildDirectory.dir("robolectric-deps").get().asFile.absolutePath,
+                    "robolectric.dependency.repo.url",
+                    "https://maven-central.storage-download.googleapis.com/maven2",
                 )
-                it.dependsOn("prepareRobolectric")
+                it.testLogging {
+                    events("failed")
+                    exceptionFormat =
+                        org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+                }
             }
         }
     }
 }
 
-val robolectricJars: Configuration by configurations.creating
-
-tasks.register<Copy>("prepareRobolectric") {
-    from(robolectricJars)
-    into(layout.buildDirectory.dir("robolectric-deps"))
-}
-
 dependencies {
-    robolectricJars("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
