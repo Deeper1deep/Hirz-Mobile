@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">حِرز</string>
+
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_apps">التطبيقات</string>
+    <string name="nav_rules">القواعد</string>
+    <string name="nav_settings">الإعدادات</string>
+
+    <string name="home_title">حِرز</string>
+    <string name="home_subtitle">اقفل تطبيقاتك. عربي بالكامل. ومن غير إنترنت.</string>
+    <string name="home_status_off">الحماية متوقفة</string>
+    <string name="home_summary_title">الملخص</string>
+    <string name="home_locked_count">التطبيقات المقفلة</string>
+    <string name="home_locked_count_value">لم تُضَف تطبيقات بعد</string>
+    <string name="home_steps_title">التشغيل</string>
+    <string name="home_perm_accessibility">خدمة إمكانية الوصول</string>
+    <string name="home_perm_notifications">الوصول إلى الإشعارات</string>
+    <string name="home_perm_location">الموقع (الواي فاي والأماكن)</string>
+    <string name="home_perm_admin">مسؤول الجهاز (حماية من الحذف)</string>
+    <string name="perm_off">غير مفعّل</string>
+    <string name="home_enable">فعّل الحماية</string>
+    <string name="home_footer">كل حاجة بتشتغل على الجهاز نفسه. مفيش حسابات ولا سيرفرات.</string>
+
+    <string name="apps_title">التطبيقات المقفلة</string>
+    <string name="apps_subtitle">اختار اللي حِرز يقفله.</string>
+    <string name="apps_empty_title">مفيش تطبيقات مقفلة</string>
+    <string name="apps_empty_body">اختيار التطبيقات هييجي في المرحلة الجاية.</string>
+
+    <string name="rules_title">القواعد</string>
+    <string name="rules_subtitle">إمتى وفين القفل يتنحّى.</string>
+    <string name="rules_wifi">شبكات موثوقة</string>
+    <string name="rules_wifi_sub">افتح من غير قفل على شبكة البيت</string>
+    <string name="rules_place">أماكن موثوقة</string>
+    <string name="rules_place_sub">افتح من غير قفل في مكان تختاره</string>
+    <string name="rules_time">أوقات القفل</string>
+    <string name="rules_time_sub">التطبيق يفتح في ساعات محددة بس</string>
+
+    <string name="settings_title">الإعدادات</string>
+    <string name="settings_pin">رمز القفل</string>
+    <string name="settings_pin_sub">تغيير الرمز ورمز الاستعادة</string>
+    <string name="settings_update">التحقق من التحديثات</string>
+    <string name="settings_update_sub">آخر إصدار من GitHub</string>
+    <string name="settings_privacy">الخصوصية</string>
+    <string name="settings_privacy_sub">مفيش تتبع، مفيش إعلانات، مفيش حسابات</string>
+    <string name="settings_version">الإصدار %1$s</string>
+</resources>
