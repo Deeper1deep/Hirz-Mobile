@@ -139,7 +139,10 @@ fun HirzNavHost() {
                 )
             }
             composable("home") {
-                HomeScreen(onOpenActivity = { navController.navigate("activity") })
+                HomeScreen(
+                    protectionOn = com.deeper.hirz.system.SystemAccess.isAccessibilityEnabled(context),
+                    onOpenActivity = { navController.navigate("activity") },
+                )
             }
             composable("apps") { AppsScreen() }
             composable("activity") { ActivityScreen() }
