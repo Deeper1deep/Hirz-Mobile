@@ -73,13 +73,15 @@ class HirzLogicTest {
 
     @Test
     fun lockingAnAppSurvivesANewStoreInstance() {
-        store.setLocked("com.example.chat", true)
-        store.setPin("1234")
+        // Two independent instances over the same preferences: this is the
+        // restart case, where the first object is gone and only storage remains.
+        val first = HirzStore.newInstance(context)
+        first.setLocked("com.example.chat", true)
+        first.setPin("1234")
         val reopened = HirzStore.newInstance(context)
         assertTrue(reopened.current.isLocked("com.example.chat"))
         assertNotNull(reopened.current.pinHash)
         assertTrue(reopened.verifyOrSetPin("1234"))
-        store.setLocked("com.example.chat", false)
     }
 
     @Test
