@@ -209,4 +209,8 @@
     <string name="hidden_access_notification_sub">Tap it to open Hirz</string>
     <string name="hidden_access_warning">Anyone who knows the dial code can open Hirz. The code is still required to unlock an app.</string>
     <string name="hidden_access_chip">The lock stays on</string>
+    <string name="settings_section_automation">Automation</string>
+    <string name="settings_section_schedule">Schedule</string>
+    <string name="apps_empty_title">No protected apps yet</string>
+    <string name="apps_empty_body">Pick an app and Hirz asks for the code before it opens.</string>
 </resources>

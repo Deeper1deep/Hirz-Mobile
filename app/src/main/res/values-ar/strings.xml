@@ -209,4 +209,8 @@
     <string name="hidden_access_notification_sub">اضغط عليه يفتح حِرز</string>
     <string name="hidden_access_warning">أي حد يعرف كود الاتصال يقدر يفتح حِرز. الرمز لسه مطلوب لفتح أي تطبيق.</string>
     <string name="hidden_access_chip">القفل شغّال</string>
+    <string name="settings_section_automation">الأتمتة</string>
+    <string name="settings_section_schedule">الجدولة</string>
+    <string name="apps_empty_title">مفيش تطبيقات محميّة</string>
+    <string name="apps_empty_body">اختار تطبيق وحِرز يطلب الرمز قبل ما يفتح.</string>
 </resources>
