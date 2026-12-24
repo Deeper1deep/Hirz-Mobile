@@ -1,5 +1,6 @@
 package com.deeper.hirz.system
 
+import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -15,6 +16,7 @@ import com.deeper.hirz.R
  * a quiet ongoing one that is also the way back in when the icon is hidden,
  * and a content-free notice that replaces a locked app's notification.
  */
+@SuppressLint("MissingPermission") // guarded by canNotify()
 object HirzNotifier {
 
     private const val CHANNEL_STATUS = "hirz_status"
@@ -44,6 +46,7 @@ object HirzNotifier {
         manager.createNotificationChannel(hidden)
     }
 
+    @SuppressLint("MissingPermission")
     private fun canNotify(context: Context): Boolean =
         NotificationManagerCompat.from(context).areNotificationsEnabled()
 
@@ -59,6 +62,7 @@ object HirzNotifier {
     }
 
     /** The ongoing "protection is on" line, and the way back in with no icon. */
+    @SuppressLint("MissingPermission")
     fun showStatus(context: Context, lockedCount: Int) {
         if (!canNotify(context)) return
         ensureChannels(context)
@@ -83,6 +87,7 @@ object HirzNotifier {
      * the app's name and nothing else. The original is cancelled because a
      * notification listener cannot rewrite another app's notification in place.
      */
+    @SuppressLint("MissingPermission")
     fun showHiddenNotice(context: Context, appLabel: String, packageName: String) {
         if (!canNotify(context)) return
         ensureChannels(context)
