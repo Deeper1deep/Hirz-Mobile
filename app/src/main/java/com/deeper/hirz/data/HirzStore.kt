@@ -219,6 +219,12 @@ class HirzStore private constructor(context: Context) {
 
     fun clearActivity() = write(current.copy(activity = emptyList()))
 
+    /** Wipes everything Hirz knows. Used by the tests and by "start over". */
+    fun reset() {
+        prefs.edit().clear().apply()
+        _state.value = HirzState()
+    }
+
     private fun hash(pin: String): String {
         val digest = MessageDigest.getInstance("SHA-256")
         return digest.digest(pin.toByteArray()).joinToString("") { "%02x".format(it) }

@@ -33,8 +33,7 @@ class HirzLogicTest {
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
         store = HirzStore.get(context)
-        store.clearActivity()
-        store.state.value.lockedApps.forEach { store.setLocked(it, false) }
+        store.reset()
         LockGuard.lockAll()
     }
 

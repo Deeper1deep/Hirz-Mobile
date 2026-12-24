@@ -22,7 +22,7 @@ object LockGuard {
 
     fun isUnlocked(packageName: String): Boolean {
         val until = unlockedUntil[packageName] ?: return false
-        if (until < System.currentTimeMillis()) {
+        if (until <= System.currentTimeMillis()) {
             unlockedUntil.remove(packageName)
             return false
         }
