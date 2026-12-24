@@ -68,4 +68,9 @@
     <string name="rules_empty_title">مفيش حاجة موثوقة بعد</string>
     <string name="rules_empty_body">أضف شبكة أو مكان والقفل يتنحّى هناك.</string>
     <string name="rules_footer">الشبكات والأماكن الموثوقة محفوظة على الجهاز فقط.</string>
+    <string name="accessibility_label">حماية حِرز</string>
+    <string name="accessibility_description">حِرز بيستخدم الصلاحية دي عشان يعرف أي تطبيق اتفتح ويطلب الرمز. مش بيقرأ حاجة من الشاشة.</string>
+    <string name="lock_biometric_title">Unlock Hirz</string>
+    <string name="lock_use_pin">Use the code</string>
+    <string name="lock_wrong_pin">Wrong code</string>
 </resources>
