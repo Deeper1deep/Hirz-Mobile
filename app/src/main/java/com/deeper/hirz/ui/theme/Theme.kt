@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val HirzDarkColors = darkColorScheme(
+    // green accent, deep ink surfaces
     primary = HirzPrimary,
     onPrimary = Color.White,
     primaryContainer = HirzPrimaryDark,
