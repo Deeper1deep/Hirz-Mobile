@@ -33,17 +33,16 @@ private val HirzColors = darkColorScheme(
 
 // One type scale: 34 / 30 / 23 / 16 / 13 / 12.
 private val HirzType = Typography(
-    headlineLarge = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 34.sp, lineHeight = 44.sp, letterSpacing = (-0.3).sp),
-    headlineMedium = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 30.sp, lineHeight = 40.sp, letterSpacing = (-0.4).sp),
-    titleLarge = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 23.sp, lineHeight = 32.sp, letterSpacing = (-0.2).sp),
-    titleMedium = TextStyle(fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = (-0.1).sp),
-    bodyLarge = TextStyle(fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 26.sp),
-    bodyMedium = TextStyle(fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 21.sp),
-    bodySmall = TextStyle(fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 18.sp),
-    labelLarge = TextStyle(fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp),
-    labelMedium = TextStyle(fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.6.sp),
-    labelSmall = TextStyle(fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 15.sp),
-    defaultFontFamily = HirzFontFamily,
+    headlineLarge = TextStyle(fontFamily = HirzFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 34.sp, lineHeight = 44.sp, letterSpacing = (-0.3).sp),
+    headlineMedium = TextStyle(fontFamily = HirzFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, lineHeight = 40.sp, letterSpacing = (-0.4).sp),
+    titleLarge = TextStyle(fontFamily = HirzFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 23.sp, lineHeight = 32.sp, letterSpacing = (-0.2).sp),
+    titleMedium = TextStyle(fontFamily = HirzFontFamily, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = (-0.1).sp),
+    bodyLarge = TextStyle(fontFamily = HirzFontFamily, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 26.sp),
+    bodyMedium = TextStyle(fontFamily = HirzFontFamily, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 21.sp),
+    bodySmall = TextStyle(fontFamily = HirzFontFamily, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 18.sp),
+    labelLarge = TextStyle(fontFamily = HirzFontFamily, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp),
+    labelMedium = TextStyle(fontFamily = HirzFontFamily, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.6.sp),
+    labelSmall = TextStyle(fontFamily = HirzFontFamily, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 15.sp),
 )
 
 private val HirzShapes = Shapes(
