@@ -33,3 +33,13 @@ jobs:
         with:
           name: hirz-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+
+      - name: Screen renders
+        run: ./gradlew --no-daemon recordRoborazziDebug
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hirz-screens
+          path: app/build/screenshots/*.png
+          if-no-files-found: warn
