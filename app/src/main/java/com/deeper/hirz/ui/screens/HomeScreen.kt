@@ -29,6 +29,7 @@ import com.deeper.hirz.ui.theme.HirzText
 import com.deeper.hirz.ui.theme.HirzTextDim
 import com.deeper.hirz.ui.theme.HirzTextFaint
 import com.deeper.hirz.ui.theme.HirzTextMuted
+import com.deeper.hirz.ui.formatCount
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -79,7 +80,7 @@ fun HomeScreen(
             HirzCard {
                 Column(Modifier.padding(horizontal = 24.dp, vertical = 26.dp)) {
                     Text(
-                        text = protectedCount.toString(),
+                        text = formatCount(protectedCount),
                         style = MaterialTheme.typography.headlineLarge.copy(
                             fontSize = 68.sp,
                             lineHeight = 72.sp,
@@ -97,7 +98,7 @@ fun HomeScreen(
                     Spacer(Modifier.height(22.dp))
                     Row {
                         Text(
-                            text = lockedNow.toString(),
+                            text = formatCount(lockedNow),
                             style = MaterialTheme.typography.titleMedium,
                             color = HirzText,
                         )
@@ -108,7 +109,7 @@ fun HomeScreen(
                         )
                         Spacer(Modifier.width(16.dp))
                         Text(
-                            text = unlocksToday.toString(),
+                            text = formatCount(unlocksToday),
                             style = MaterialTheme.typography.titleMedium,
                             color = HirzText,
                         )
