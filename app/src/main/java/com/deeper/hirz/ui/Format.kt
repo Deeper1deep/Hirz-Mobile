@@ -8,4 +8,4 @@ import java.util.Locale
  * English gets Western ones, without hardcoding either.
  */
 fun formatCount(value: Int): String =
-    NumberFormat.getIntegerInstance(Locale.getDefault()).format(value.toLong())
+    NumberFormat.getIntegerInstance(Locale.ROOT).format(value.toLong())

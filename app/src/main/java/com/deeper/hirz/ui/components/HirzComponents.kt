@@ -280,7 +280,7 @@ fun HirzSoftButton(text: String, onClick: () -> Unit, modifier: Modifier = Modif
 @Composable
 fun HirzChip(text: String, positive: Boolean = true) {
     val colors = HirzTheme.colors
-    val tint = if (positive) colors.accent else colors.warning
+    val tint = if (positive) colors.accent else colors.textSecondary
     Box(
         Modifier
             .clip(CircleShape)
