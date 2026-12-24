@@ -1,6 +1,7 @@
 package com.deeper.hirz.lock
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.LocationManager
@@ -62,14 +63,16 @@ object Trust {
         return ssid in state.trustedWifi
     }
 
+    @SuppressLint("MissingPermission") // guarded by hasLocationPermission above
     fun atTrustedPlace(context: Context, state: HirzState): Boolean {
         if (state.places.isEmpty()) return false
         if (!hasLocationPermission(context)) return false
         val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
             ?: return false
-        val last = manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
-            ?: manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-            ?: return false
+        val last = runCatching {
+            manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+                ?: manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+        }.getOrNull() ?: return false
         return state.places.any { place ->
             val results = FloatArray(1)
             android.location.Location.distanceBetween(
