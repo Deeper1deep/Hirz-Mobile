@@ -48,8 +48,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -511,11 +512,14 @@ private val iconCache = LruCache<String, ImageBitmap>(120)
 @Composable
 fun AppIcon(packageName: String, size: Dp = 44.dp) {
     val context = LocalContext.current.applicationContext
-    val bitmap by produceState(iconCache.get(packageName), packageName) {
-        // Always assigned, so a reused row never keeps the previous app's icon.
-        value = iconCache.get(packageName) ?: withContext(Dispatchers.IO) {
-            runCatching { appIcon(context, packageName)?.toBitmap(144, 144)?.asImageBitmap() }.getOrNull()
-        }?.also { iconCache.put(packageName, it) }
+    // Keyed by package, so a reused row never keeps the previous app's icon.
+    var bitmap by remember(packageName) { mutableStateOf(iconCache.get(packageName)) }
+    LaunchedEffect(packageName) {
+        if (bitmap == null) {
+            bitmap = withContext(Dispatchers.IO) {
+                runCatching { appIcon(context, packageName)?.toBitmap(144, 144)?.asImageBitmap() }.getOrNull()
+            }?.also { iconCache.put(packageName, it) }
+        }
     }
     val shape = RoundedCornerShape(size * 0.28f)
     val image = bitmap
