@@ -191,7 +191,7 @@ class LockActivity : FragmentActivity() {
     }
 
     /** A second lock request while this screen is alive targets the new app. */
-    override fun onNewIntent(intent: Intent) {
+    public override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         val next = intent.getStringExtra(EXTRA_PACKAGE).orEmpty()
