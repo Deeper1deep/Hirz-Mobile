@@ -1,6 +1,8 @@
 package com.deeper.hirz
 
 import android.content.Intent
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.deeper.hirz.data.HirzStore
@@ -10,6 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -22,6 +25,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class LockActivityTest {
+
+    @get:Rule
+    val compose = createEmptyComposeRule()
 
     private val first = "com.example.chat"
     private val second = "com.example.bank"
@@ -66,6 +72,18 @@ class LockActivityTest {
         }
         assertFalse(LockGuard.isUnlocked(first))
         assertFalse(LockGuard.isUnlocked(second))
+    }
+
+    @Test
+    fun aSecondLockedAppRenamesTheScreen() {
+        // The decoy screen hides the name, so it is off for this check.
+        HirzStore.get(ApplicationProvider.getApplicationContext()).setDeadMode(false)
+        ActivityScenario.launch<LockActivity>(intentFor(first)).use { scenario ->
+            compose.onNodeWithText(first).assertExists()
+            scenario.onActivity { it.onNewIntent(intentFor(second)) }
+            compose.onNodeWithText(second).assertExists()
+            compose.onNodeWithText(first).assertDoesNotExist()
+        }
     }
 
     @Test

@@ -43,3 +43,16 @@ jobs:
           name: hirz-screens
           path: app/build/screenshots/*.png
           if-no-files-found: warn
+
+      # TEMPORARY: the renders are read back from the job log. Remove before review.
+      - name: Screens into log
+        if: always()
+        run: |
+          shopt -s nullglob
+          cat app/build/intermediates/lint_intermediate_text_report/*/*/lint-results-debug.txt 2>/dev/null | head -80 || true
+          for f in app/build/screenshots/*.png; do
+            convert "$f" -resize 320x -quality 62 /tmp/shot.jpg
+            echo "SHOT-BEGIN $(basename "$f" .png)"
+            base64 -w 400 /tmp/shot.jpg
+            echo "SHOT-END"
+          done
