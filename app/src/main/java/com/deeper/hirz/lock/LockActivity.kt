@@ -57,23 +57,23 @@ class LockActivity : FragmentActivity() {
         private const val PIN_LENGTH = 4
     }
 
-    private var packageName by mutableStateOf("")
+    private var targetPackage by mutableStateOf("")
 
     /** The app this lock is currently guarding. Exposed for the test. */
     @androidx.annotation.VisibleForTesting
-    fun lockedPackage(): String = packageName
+    fun lockedPackage(): String = targetPackage
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        packageName = intent.getStringExtra(EXTRA_PACKAGE).orEmpty()
-        if (packageName.isEmpty()) {
+        targetPackage = intent.getStringExtra(EXTRA_PACKAGE).orEmpty()
+        if (targetPackage.isEmpty()) {
             finish()
             return
         }
 
         val store = HirzStore.get(this)
-        val label = appLabel(this, packageName)
-        LockGuard.lockNow(packageName)
+        val label = appLabel(this, targetPackage)
+        LockGuard.lockNow(targetPackage)
 
         onBackPressedDispatcher.addCallback(
             this,
@@ -86,9 +86,9 @@ class LockActivity : FragmentActivity() {
 
         setContent {
             HirzTheme(darkTheme = true) {
-                var entered by remember(packageName) { mutableStateOf("") }
-                var wrong by remember(packageName) { mutableStateOf(false) }
-                var revealed by remember(packageName) { mutableStateOf(!store.current.deadMode) }
+                var entered by remember(targetPackage) { mutableStateOf("") }
+                var wrong by remember(targetPackage) { mutableStateOf(false) }
+                var revealed by remember(targetPackage) { mutableStateOf(!store.current.deadMode) }
                 var lockedFor by remember { mutableStateOf(store.lockoutRemainingMs()) }
 
                 fun submit(pin: String) {
@@ -98,14 +98,14 @@ class LockActivity : FragmentActivity() {
                         return
                     }
                     if (store.verifyOrSetPin(pin)) {
-                        LockGuard.markUnlocked(packageName, store.current.autoLockSeconds)
-                        store.log(ActivityEntry.Kind.UNLOCKED, packageName)
+                        LockGuard.markUnlocked(targetPackage, store.current.autoLockSeconds)
+                        store.log(ActivityEntry.Kind.UNLOCKED, targetPackage)
                         finish()
                     } else {
                         wrong = true
                         entered = ""
                         lockedFor = store.lockoutRemainingMs()
-                        store.log(ActivityEntry.Kind.REFUSED, packageName)
+                        store.log(ActivityEntry.Kind.REFUSED, targetPackage)
                     }
                 }
 
@@ -196,8 +196,8 @@ class LockActivity : FragmentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         val next = intent.getStringExtra(EXTRA_PACKAGE).orEmpty()
-        if (next.isEmpty() || next == packageName) return
-        packageName = next
+        if (next.isEmpty() || next == targetPackage) return
+        targetPackage = next
     }
 
     private fun biometricAvailable(): Boolean =
@@ -214,8 +214,8 @@ class LockActivity : FragmentActivity() {
                 override fun onAuthenticationSucceeded(
                     result: BiometricPrompt.AuthenticationResult,
                 ) {
-                    LockGuard.markUnlocked(packageName, store.current.autoLockSeconds)
-                    store.log(ActivityEntry.Kind.UNLOCKED, packageName)
+                    LockGuard.markUnlocked(targetPackage, store.current.autoLockSeconds)
+                    store.log(ActivityEntry.Kind.UNLOCKED, targetPackage)
                     finish()
                 }
 
