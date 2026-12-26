@@ -213,4 +213,9 @@
     <string name="settings_section_schedule">Schedule</string>
     <string name="apps_empty_title">No protected apps yet</string>
     <string name="apps_empty_body">Pick an app and Hirz asks for the code before it opens.</string>
+    <string name="settings_section_about">About</string>
+    <string name="update_failed">Could not reach the release page</string>
+    <string name="update_available">Version %1$s is available</string>
+    <string name="update_current">You are on the newest version</string>
+    <string name="update_chip">Update</string>
 </resources>

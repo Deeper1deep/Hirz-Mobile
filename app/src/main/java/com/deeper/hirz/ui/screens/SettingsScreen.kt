@@ -12,6 +12,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -25,6 +26,7 @@ import com.deeper.hirz.data.HirzStore
 import com.deeper.hirz.system.HirzNotifier
 import com.deeper.hirz.system.IconHider
 import com.deeper.hirz.system.SystemAccess
+import com.deeper.hirz.system.UpdateChecker
 import com.deeper.hirz.ui.components.HirzCard
 import com.deeper.hirz.ui.components.HirzChevron
 import com.deeper.hirz.ui.components.HirzChip
@@ -53,6 +55,10 @@ fun SettingsScreen(
     val state by store.state.collectAsState()
     var protection by remember { mutableStateOf(SystemAccess.isAccessibilityEnabled(context)) }
     var adminActive by remember { mutableStateOf(SystemAccess.isDeviceAdmin(context)) }
+    val version = remember { com.deeper.hirz.BuildConfig.VERSION_NAME }
+    var update by remember { mutableStateOf(com.deeper.hirz.system.UpdateStatus()) }
+    var checking by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
 
     DisposableEffect(lifecycle) {
@@ -241,6 +247,40 @@ fun SettingsScreen(
                         )
                     },
                     onClick = onOpenSchedule,
+                )
+            }
+
+            HirzSectionLabel(stringResource(R.string.settings_section_about))
+            HirzCard {
+                HirzRow(
+                    title = stringResource(R.string.settings_update),
+                    subtitle = when {
+                        update.failed -> stringResource(R.string.update_failed)
+                        update.checked && UpdateChecker.isNewer(update.latestVersion, version) ->
+                            stringResource(R.string.update_available, update.latestVersion ?: "")
+                        update.checked -> stringResource(R.string.update_current)
+                        else -> stringResource(R.string.settings_update_sub)
+                    },
+                    leading = { HirzTile(letter = "\u062A") },
+                    divider = false,
+                    trailing = {
+                        if (update.checked && UpdateChecker.isNewer(update.latestVersion, version)) {
+                            HirzChip(text = stringResource(R.string.update_chip), positive = true)
+                        } else {
+                            HirzChevron()
+                        }
+                    },
+                    onClick = {
+                        if (update.checked && UpdateChecker.isNewer(update.latestVersion, version)) {
+                            update.downloadUrl?.let { UpdateChecker.openDownload(context, it) }
+                        } else {
+                            scope.launch {
+                                checking = true
+                                update = UpdateChecker.check(version)
+                                checking = false
+                            }
+                        }
+                    },
                 )
             }
 

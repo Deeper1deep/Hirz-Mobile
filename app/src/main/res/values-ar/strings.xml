@@ -213,4 +213,9 @@
     <string name="settings_section_schedule">الجدولة</string>
     <string name="apps_empty_title">مفيش تطبيقات محميّة</string>
     <string name="apps_empty_body">اختار تطبيق وحِرز يطلب الرمز قبل ما يفتح.</string>
+    <string name="settings_section_about">حول التطبيق</string>
+    <string name="update_failed">تعذّر الوصول لصفحة الإصدارات</string>
+    <string name="update_available">الإصدار %1$s متاح</string>
+    <string name="update_current">أنت على أحدث إصدار</string>
+    <string name="update_chip">تحديث</string>
 </resources>
