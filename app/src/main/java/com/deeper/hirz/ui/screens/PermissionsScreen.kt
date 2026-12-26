@@ -86,21 +86,21 @@ fun PermissionsScreen(modifier: Modifier = Modifier, onContinue: (() -> Unit)? =
         PermissionStep(
             R.string.permissions_accessibility,
             R.string.permissions_accessibility_body,
-            "\u0661",
+            com.deeper.hirz.ui.formatCount(1),
             { SystemAccess.isAccessibilityEnabled(it) },
             { it.startActivity(SystemAccess.accessibilitySettings(it)) },
         ),
         PermissionStep(
             R.string.permissions_overlay,
             R.string.permissions_overlay_body,
-            "\u0662",
+            com.deeper.hirz.ui.formatCount(2),
             { SystemAccess.read(it).notificationAccess },
             { it.startActivity(SystemAccess.notificationSettings(it)) },
         ),
         PermissionStep(
             R.string.permissions_location,
             R.string.permissions_location_body,
-            "\u0663",
+            com.deeper.hirz.ui.formatCount(3),
             { SystemAccess.hasLocation(it) },
             {
                 // Handled by the launcher below; this fallback opens app settings.
@@ -110,14 +110,14 @@ fun PermissionsScreen(modifier: Modifier = Modifier, onContinue: (() -> Unit)? =
         PermissionStep(
             R.string.permissions_battery,
             R.string.permissions_battery_body,
-            "\u0664",
+            com.deeper.hirz.ui.formatCount(4),
             { SystemAccess.isBatteryExempt(it) },
             { it.startActivity(SystemAccess.batterySettings(it)) },
         ),
         PermissionStep(
             R.string.permissions_admin,
             R.string.permissions_admin_body,
-            "\u0665",
+            com.deeper.hirz.ui.formatCount(5),
             { SystemAccess.isDeviceAdmin(it) },
             { it.startActivity(SystemAccess.deviceAdminIntent(it)) },
         ),

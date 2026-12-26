@@ -153,7 +153,7 @@ fun RulesScreen(modifier: Modifier = Modifier) {
                                     } else {
                                         store.addPlace(
                                             TrustedPlace(
-                                                label = "\u0645\u0643\u0627\u0646 " + (state.places.size + 1),
+                                                label = context.getString(R.string.place_default_name, state.places.size + 1),
                                                 latitude = last.latitude,
                                                 longitude = last.longitude,
                                             ),

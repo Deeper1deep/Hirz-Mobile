@@ -58,6 +58,10 @@ class LockActivity : FragmentActivity() {
 
     private var packageName: String = ""
 
+    /** The app this lock is currently guarding. Exposed for the test. */
+    @androidx.annotation.VisibleForTesting
+    fun lockedPackage(): String = packageName
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         packageName = intent.getStringExtra(EXTRA_PACKAGE).orEmpty()

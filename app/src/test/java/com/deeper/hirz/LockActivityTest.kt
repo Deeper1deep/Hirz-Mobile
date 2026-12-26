@@ -16,40 +16,56 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The lock screen must not be escapable. Leaving it goes to the home screen and
- * never leaves the protected app unlocked.
+ * The lock screen must not be escapable, and it must follow the app that
+ * actually came to the front.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class LockActivityTest {
 
-    private val packageName = "com.example.chat"
+    private val first = "com.example.chat"
+    private val second = "com.example.bank"
 
     @Before
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         HirzStore.get(context).reset()
-        HirzStore.get(context).setLocked(packageName, true)
+        HirzStore.get(context).setLocked(first, true)
+        HirzStore.get(context).setLocked(second, true)
         LockGuard.lockAll()
     }
 
+    private fun intentFor(packageName: String) = Intent(
+        ApplicationProvider.getApplicationContext(),
+        LockActivity::class.java,
+    ).putExtra(LockActivity.EXTRA_PACKAGE, packageName)
+
     @Test
     fun backClosesTheLockWithoutUnlockingTheApp() {
-        val intent = Intent(
-            ApplicationProvider.getApplicationContext(),
-            LockActivity::class.java,
-        ).putExtra(LockActivity.EXTRA_PACKAGE, packageName)
-
-        ActivityScenario.launch<LockActivity>(intent).use { scenario ->
-            assertFalse(LockGuard.isUnlocked(packageName))
+        ActivityScenario.launch<LockActivity>(intentFor(first)).use { scenario ->
+            assertFalse(LockGuard.isUnlocked(first))
             scenario.onActivity { activity ->
                 activity.onBackPressedDispatcher.onBackPressed()
             }
+            scenario.onActivity { activity -> assertTrue(activity.isFinishing) }
+        }
+        assertFalse("Back must not unlock the app", LockGuard.isUnlocked(first))
+    }
+
+    @Test
+    fun aNewLockRequestRetargetsTheScreen() {
+        ActivityScenario.launch<LockActivity>(intentFor(first)).use { scenario ->
             scenario.onActivity { activity ->
-                assertTrue(activity.isFinishing)
+                assertEquals(first, activity.lockedPackage())
+                activity.onNewIntent(intentFor(second))
+            }
+            scenario.onActivity { activity ->
+                assertEquals(second, activity.lockedPackage())
+                assertFalse(LockGuard.isUnlocked(second))
             }
         }
-        assertFalse("Back must not unlock the app", LockGuard.isUnlocked(packageName))
+        assertFalse(LockGuard.isUnlocked(first))
+        assertFalse(LockGuard.isUnlocked(second))
     }
 
     @Test
