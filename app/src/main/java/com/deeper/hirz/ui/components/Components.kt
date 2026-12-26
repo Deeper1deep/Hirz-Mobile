@@ -512,11 +512,10 @@ private val iconCache = LruCache<String, ImageBitmap>(120)
 fun AppIcon(packageName: String, size: Dp = 44.dp) {
     val context = LocalContext.current.applicationContext
     val bitmap by produceState(iconCache.get(packageName), packageName) {
-        if (value == null) {
-            value = withContext(Dispatchers.IO) {
-                runCatching { appIcon(context, packageName)?.toBitmap(144, 144)?.asImageBitmap() }.getOrNull()
-            }?.also { iconCache.put(packageName, it) }
-        }
+        // Always assigned, so a reused row never keeps the previous app's icon.
+        value = iconCache.get(packageName) ?: withContext(Dispatchers.IO) {
+            runCatching { appIcon(context, packageName)?.toBitmap(144, 144)?.asImageBitmap() }.getOrNull()
+        }?.also { iconCache.put(packageName, it) }
     }
     val shape = RoundedCornerShape(size * 0.28f)
     val image = bitmap
