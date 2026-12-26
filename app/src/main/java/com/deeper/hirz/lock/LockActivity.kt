@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,7 +57,7 @@ class LockActivity : FragmentActivity() {
         private const val PIN_LENGTH = 4
     }
 
-    private var packageName: String = ""
+    private var packageName by mutableStateOf("")
 
     /** The app this lock is currently guarding. Exposed for the test. */
     @androidx.annotation.VisibleForTesting
@@ -85,9 +86,9 @@ class LockActivity : FragmentActivity() {
 
         setContent {
             HirzTheme(darkTheme = true) {
-                var entered by remember { mutableStateOf("") }
-                var wrong by remember { mutableStateOf(false) }
-                var revealed by remember { mutableStateOf(!store.current.deadMode) }
+                var entered by remember(packageName) { mutableStateOf("") }
+                var wrong by remember(packageName) { mutableStateOf(false) }
+                var revealed by remember(packageName) { mutableStateOf(!store.current.deadMode) }
                 var lockedFor by remember { mutableStateOf(store.lockoutRemainingMs()) }
 
                 fun submit(pin: String) {
@@ -197,7 +198,6 @@ class LockActivity : FragmentActivity() {
         val next = intent.getStringExtra(EXTRA_PACKAGE).orEmpty()
         if (next.isEmpty() || next == packageName) return
         packageName = next
-        recreate()
     }
 
     private fun biometricAvailable(): Boolean =
