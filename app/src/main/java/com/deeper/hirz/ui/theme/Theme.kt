@@ -14,118 +14,68 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private fun hirzColorScheme(c: HirzColors) =
-    if (c.isDark) {
-        darkColorScheme(
-            primary = c.accent,
-            onPrimary = c.onAccent,
-            primaryContainer = c.secondary,
-            onPrimaryContainer = c.text,
-            secondary = c.accentSoft,
-            onSecondary = c.onAccent,
-            background = c.background,
-            onBackground = c.text,
-            surface = c.surface,
-            onSurface = c.text,
-            surfaceVariant = c.surfaceHigh,
-            onSurfaceVariant = c.textSecondary,
-            outline = c.outline,
-            error = c.danger,
-            onError = c.text,
-        )
-    } else {
-        lightColorScheme(
-            primary = c.accent,
-            onPrimary = c.onAccent,
-            primaryContainer = c.accentSoft,
-            onPrimaryContainer = c.text,
-            secondary = c.accent,
-            onSecondary = c.onAccent,
-            background = c.background,
-            onBackground = c.text,
-            surface = c.surface,
-            onSurface = c.text,
-            surfaceVariant = c.surfaceHigh,
-            onSurfaceVariant = c.textSecondary,
-            outline = c.outline,
-            error = c.danger,
-            onError = c.onAccent,
-        )
-    }
+private fun scheme(c: HirzColors) =
+    (if (c.isDark) darkColorScheme() else lightColorScheme()).copy(
+        primary = c.accent,
+        onPrimary = c.onAccent,
+        primaryContainer = c.accent.copy(alpha = 0.18f),
+        onPrimaryContainer = c.text,
+        secondary = c.secondary,
+        onSecondary = c.onAccent,
+        secondaryContainer = c.accent.copy(alpha = 0.18f),
+        onSecondaryContainer = c.text,
+        tertiary = c.secondary,
+        tertiaryContainer = c.secondary.copy(alpha = 0.18f),
+        onTertiaryContainer = c.text,
+        background = c.background,
+        onBackground = c.text,
+        surface = c.surface,
+        onSurface = c.text,
+        surfaceVariant = c.surfaceHigh,
+        onSurfaceVariant = c.textSecondary,
+        surfaceContainerLowest = c.surface,
+        surfaceContainerLow = c.surface,
+        surfaceContainer = c.surface,
+        surfaceContainerHigh = c.surfaceHigh,
+        surfaceContainerHighest = if (c.isDark) c.surfaceHigh else c.background,
+        outline = c.textSecondary,
+        outlineVariant = c.divider,
+        error = c.danger,
+    )
 
-// One type scale, Arabic-first: display 40 / 30 / 24 / 18 / 15 / 13 / 12.
+// Line heights are generous so Arabic dots and marks are never clipped, and no
+// style tracks letters apart, which would break Arabic joining.
+private fun style(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) = TextStyle(
+    fontFamily = HirzFontFamily,
+    fontWeight = weight,
+    fontSize = size.sp,
+    lineHeight = line.sp,
+)
+
 private val HirzType = Typography(
-    headlineLarge = TextStyle(
-        fontFamily = HirzFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 30.sp,
-        lineHeight = 42.sp,
-        letterSpacing = (-0.3).sp,
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = HirzFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 24.sp,
-        lineHeight = 34.sp,
-        letterSpacing = (-0.3).sp,
-    ),
-    titleLarge = TextStyle(
-        fontFamily = HirzFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 18.sp,
-        lineHeight = 27.sp,
-    ),
-    titleMedium = TextStyle(
-        fontFamily = HirzFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 15.sp,
-        lineHeight = 23.sp,
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = HirzFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 15.sp,
-        lineHeight = 25.sp,
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = HirzFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 13.sp,
-        lineHeight = 21.sp,
-    ),
-    bodySmall = TextStyle(
-        fontFamily = HirzFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 18.sp,
-    ),
-    labelLarge = TextStyle(
-        fontFamily = HirzFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-    ),
-    labelMedium = TextStyle(
-        fontFamily = HirzFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.4.sp,
-    ),
-    labelSmall = TextStyle(
-        fontFamily = HirzFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 15.sp,
-    ),
+    displayLarge = style(40, 56, FontWeight.SemiBold),
+    displayMedium = style(36, 50, FontWeight.SemiBold),
+    displaySmall = style(32, 46, FontWeight.SemiBold),
+    headlineLarge = style(28, 42, FontWeight.SemiBold),
+    headlineMedium = style(24, 36, FontWeight.SemiBold),
+    headlineSmall = style(22, 34, FontWeight.SemiBold),
+    titleLarge = style(20, 31, FontWeight.SemiBold),
+    titleMedium = style(16, 26, FontWeight.Medium),
+    titleSmall = style(14, 22, FontWeight.Medium),
+    bodyLarge = style(16, 26),
+    bodyMedium = style(14, 23),
+    bodySmall = style(12, 20),
+    labelLarge = style(14, 21, FontWeight.Medium),
+    labelMedium = style(12, 18, FontWeight.Medium),
+    labelSmall = style(11, 17, FontWeight.Medium),
 )
 
 private val HirzShapes = Shapes(
-    extraSmall = RoundedCornerShape(10.dp),
-    small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(30.dp),
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(24.dp),
 )
 
 @Composable
@@ -136,7 +86,7 @@ fun HirzTheme(
     val colors = if (darkTheme) HirzDarkColors else HirzLightColors
     CompositionLocalProvider(LocalHirzColors provides colors) {
         MaterialTheme(
-            colorScheme = hirzColorScheme(colors),
+            colorScheme = scheme(colors),
             typography = HirzType,
             shapes = HirzShapes,
             content = content,

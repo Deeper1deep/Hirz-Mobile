@@ -5,8 +5,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
 import com.deeper.hirz.data.HirzStore
-import com.deeper.hirz.ui.nav.AppGate
-import com.deeper.hirz.ui.nav.HirzNavHost
+import com.deeper.hirz.ui.Session
+import com.deeper.hirz.ui.nav.HirzRoot
 import com.deeper.hirz.ui.theme.HirzTheme
 import org.junit.Before
 import org.junit.Rule
@@ -31,12 +31,12 @@ class AppGateTest {
             reset()
             setPin("1234")
         }
-        AppGate.lock()
+        Session.lock()
     }
 
     @Test
     fun theCodeIsAskedForBeforeHome() {
-        compose.setContent { HirzTheme { HirzNavHost() } }
+        compose.setContent { HirzTheme { HirzRoot() } }
         compose.onNodeWithText(context.getString(R.string.gate_title)).assertExists()
         compose.onNodeWithText(context.getString(R.string.nav_home)).assertDoesNotExist()
     }

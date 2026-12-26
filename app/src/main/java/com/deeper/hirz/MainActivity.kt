@@ -1,27 +1,51 @@
 package com.deeper.hirz
 
+import android.content.Context
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.deeper.hirz.ui.nav.AppGate
-import com.deeper.hirz.ui.nav.HirzNavHost
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.core.view.WindowCompat
+import androidx.fragment.app.FragmentActivity
+import com.deeper.hirz.ui.AppPrefs
+import com.deeper.hirz.ui.Session
+import com.deeper.hirz.ui.ThemeMode
+import com.deeper.hirz.ui.nav.HirzRoot
 import com.deeper.hirz.ui.theme.HirzTheme
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppPrefs.localized(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            HirzTheme {
-                HirzNavHost()
+            val mode by AppPrefs.theme(this).collectAsState()
+            val dark = when (mode) {
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+                else -> isSystemInDarkTheme()
+            }
+            SideEffect {
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
+            }
+            HirzTheme(darkTheme = dark) {
+                HirzRoot()
             }
         }
     }
 
-    /** Leaving Hirz closes it again. A rotation is not leaving. */
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) AppGate.lock()
+        if (!isChangingConfigurations) Session.lock()
     }
 }
