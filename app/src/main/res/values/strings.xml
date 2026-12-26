@@ -108,6 +108,7 @@
     <string name="notification_listener_label">Hirz notifications</string>
     <string name="lock_biometric_title">Unlock Hirz</string>
     <string name="lock_use_pin">Use the code</string>
+    <string name="gate_title">Enter your code</string>
     <string name="lock_wrong_pin">Wrong code</string>
     <string name="lock_biometric_short">Fingerprint</string>
     <string name="dead_title">This app could not open</string>

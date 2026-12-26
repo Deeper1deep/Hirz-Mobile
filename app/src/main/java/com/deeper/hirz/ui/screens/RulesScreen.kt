@@ -164,7 +164,7 @@ fun RulesScreen(modifier: Modifier = Modifier) {
                         )
                     },
                 )
-                state.places.forEach { place ->
+                state.places.forEachIndexed { index, place ->
                     HirzRow(
                         title = place.label,
                         subtitle = stringResource(R.string.rules_place_sub),
@@ -172,7 +172,7 @@ fun RulesScreen(modifier: Modifier = Modifier) {
                         trailing = {
                             HirzSoftButton(
                                 text = stringResource(R.string.rules_remove),
-                                onClick = { store.removePlace(place.label) },
+                                onClick = { store.removePlaceAt(index) },
                             )
                         },
                     )

@@ -72,7 +72,6 @@ class LockActivity : FragmentActivity() {
         }
 
         val store = HirzStore.get(this)
-        val label = appLabel(this, targetPackage)
         LockGuard.lockNow(targetPackage)
 
         onBackPressedDispatcher.addCallback(
@@ -86,6 +85,8 @@ class LockActivity : FragmentActivity() {
 
         setContent {
             HirzTheme(darkTheme = true) {
+                // Read here, so a second locked app arriving through onNewIntent renames the screen.
+                val label = remember(targetPackage) { appLabel(this@LockActivity, targetPackage) }
                 var entered by remember(targetPackage) { mutableStateOf("") }
                 var wrong by remember(targetPackage) { mutableStateOf(false) }
                 var revealed by remember(targetPackage) { mutableStateOf(!store.current.deadMode) }

@@ -108,6 +108,7 @@
     <string name="notification_listener_label">إشعارات حِرز</string>
     <string name="lock_biometric_title">افتح حِرز</string>
     <string name="lock_use_pin">استخدم الرمز</string>
+    <string name="gate_title">أدخل الرمز</string>
     <string name="lock_wrong_pin">الرمز غير صحيح</string>
     <string name="lock_biometric_short">بصمة</string>
     <string name="dead_title">تعذّر فتح التطبيق</string>

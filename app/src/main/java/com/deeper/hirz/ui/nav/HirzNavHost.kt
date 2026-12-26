@@ -43,6 +43,7 @@ import com.deeper.hirz.ui.screens.ActivityScreen
 import com.deeper.hirz.ui.screens.AddAppsScreen
 import com.deeper.hirz.ui.screens.AutoLockScreen
 import com.deeper.hirz.ui.screens.AutomationScreen
+import com.deeper.hirz.ui.screens.GateScreen
 import com.deeper.hirz.ui.screens.HiddenAccessScreen
 import com.deeper.hirz.ui.screens.HomeScreen
 import com.deeper.hirz.ui.screens.LockCodeScreen
@@ -74,6 +75,13 @@ fun HirzNavHost() {
     val startRoute = remember { if (store.hasPin()) "home" else "onboarding" }
     val showBar = currentRoute in tabs.map { it.route }
     val colors = HirzTheme.colors
+
+    // Nothing below is composed until the code is entered. The nav controller is
+    // created above, so the person returns to the screen they left.
+    if (store.hasPin() && !AppGate.unlocked) {
+        GateScreen(onUnlocked = AppGate::unlock)
+        return
+    }
 
     Scaffold(
         containerColor = colors.background,
@@ -140,6 +148,8 @@ fun HirzNavHost() {
             composable("onboarding") {
                 OnboardingScreen(
                     onDone = {
+                        // The code was just chosen; do not ask for it again.
+                        AppGate.unlock()
                         navController.navigate("permissions") {
                             popUpTo("onboarding") { inclusive = true }
                         }

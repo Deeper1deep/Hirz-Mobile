@@ -9,6 +9,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.time.DayOfWeek
+import java.time.format.TextStyle
+import java.util.Locale
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
@@ -29,19 +32,26 @@ data class TimeWindow(
     val endMinute: Int,
     val days: Int = ALL_DAYS,
 ) {
+    /**
+     * A window belongs to the day it starts on. One that crosses midnight stays
+     * open into the next morning, so those hours are checked against yesterday.
+     */
     fun covers(minuteOfDay: Int, dayIndex: Int = 0): Boolean {
-        if (days and (1 shl dayIndex) == 0) return false
-        return if (startMinute <= endMinute) {
-            minuteOfDay in startMinute..endMinute
-        } else {
-            // A window that crosses midnight.
-            minuteOfDay >= startMinute || minuteOfDay <= endMinute
+        if (startMinute <= endMinute) {
+            return startsOn(dayIndex) && minuteOfDay in startMinute..endMinute
         }
+        return (startsOn(dayIndex) && minuteOfDay >= startMinute) ||
+            (startsOn((dayIndex + 6) % 7) && minuteOfDay <= endMinute)
     }
 
-    fun dayLabels(): String = (0 until 7)
-        .filter { days and (1 shl it) != 0 }
-        .joinToString("")
+    private fun startsOn(dayIndex: Int): Boolean = days and (1 shl dayIndex) != 0
+
+    /** The day names of the mask, Monday first, in the given language. */
+    fun dayLabels(locale: Locale = Locale.getDefault()): String = (0 until 7)
+        .filter { startsOn(it) }
+        .joinToString(if (locale.language == "ar") "\u060C " else ", ") {
+            DayOfWeek.of(it + 1).getDisplayName(TextStyle.SHORT, locale)
+        }
 
     companion object {
         const val ALL_DAYS = 0b1111111
@@ -265,8 +275,11 @@ class HirzStore private constructor(context: Context) {
 
     fun addPlace(place: TrustedPlace) = write(current.copy(places = current.places + place))
 
-    fun removePlace(label: String) =
-        write(current.copy(places = current.places.filterNot { it.label == label }))
+    /** By position, because two places may share a name. */
+    fun removePlaceAt(index: Int) {
+        if (index !in current.places.indices) return
+        write(current.copy(places = current.places.filterIndexed { i, _ -> i != index }))
+    }
 
     /** A window replaces any identical one, so repeated taps cannot pile up. */
     fun addWindow(window: TimeWindow) {

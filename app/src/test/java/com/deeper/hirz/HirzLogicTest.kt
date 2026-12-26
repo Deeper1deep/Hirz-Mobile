@@ -6,6 +6,7 @@ import com.deeper.hirz.data.ActivityEntry
 import com.deeper.hirz.data.HirzState
 import com.deeper.hirz.data.HirzStore
 import com.deeper.hirz.data.TimeWindow
+import com.deeper.hirz.data.TrustedPlace
 import com.deeper.hirz.lock.LockGuard
 import com.deeper.hirz.lock.Trust
 import org.junit.Assert.assertEquals
@@ -18,6 +19,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.Calendar
+import java.util.Locale
 
 /**
  * The parts of Hirz that must be right for the lock to mean anything: the code,
@@ -154,6 +156,41 @@ class HirzLogicTest {
         assertEquals(1, store.current.windows.count { it.packageName == "com.example.chat" })
         store.clearWindows()
         assertTrue(store.current.windows.isEmpty())
+    }
+
+    @Test
+    fun anOvernightWindowBelongsToTheDayItStarts() {
+        // Thursday only, 22:00 to 01:00. Monday is day 0, so Thursday is 3.
+        val window = TimeWindow("com.example.chat", 22 * 60, 60, days = 1 shl 3)
+        assertTrue(window.covers(22 * 60 + 30, 3))
+        assertTrue(window.covers(30, 4)) // 00:30 Friday
+        assertFalse(window.covers(30, 3)) // 00:30 Thursday
+        assertFalse(window.covers(22 * 60 + 30, 4))
+        assertFalse(window.covers(2 * 60, 4))
+    }
+
+    @Test
+    fun anOvernightSundayWindowRunsIntoMonday() {
+        val window = TimeWindow("com.example.chat", 23 * 60, 60, days = 1 shl 6)
+        assertTrue(window.covers(30, 0))
+        assertFalse(window.covers(30, 6))
+    }
+
+    @Test
+    fun scheduleDaysAreShownAsNames() {
+        val window = TimeWindow("com.example.chat", 0, 60, days = 0b0001001)
+        assertEquals("Mon, Thu", window.dayLabels(Locale.ENGLISH))
+    }
+
+    @Test
+    fun removingAPlaceLeavesTheOtherOneWithTheSameName() {
+        val first = TrustedPlace("Home", 30.0, 31.0)
+        val second = TrustedPlace("Home", 29.0, 30.0)
+        store.addPlace(first)
+        store.addPlace(second)
+        store.removePlaceAt(0)
+        assertEquals(listOf(second), store.current.places)
+        assertEquals(listOf(second), HirzStore.newInstance(context).current.places)
     }
 
     @Test
