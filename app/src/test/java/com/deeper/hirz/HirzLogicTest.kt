@@ -186,10 +186,12 @@ class HirzLogicTest {
     fun removingAPlaceLeavesTheOtherOneWithTheSameName() {
         val first = TrustedPlace("Home", 30.0, 31.0)
         val second = TrustedPlace("Home", 29.0, 30.0)
-        store.addPlace(first)
-        store.addPlace(second)
-        store.removePlaceAt(0)
-        assertEquals(listOf(second), store.current.places)
+        // A fresh instance for both sides: the shared one may hold another test's storage.
+        val writer = HirzStore.newInstance(context)
+        writer.addPlace(first)
+        writer.addPlace(second)
+        writer.removePlaceAt(0)
+        assertEquals(listOf(second), writer.current.places)
         assertEquals(listOf(second), HirzStore.newInstance(context).current.places)
     }
 
