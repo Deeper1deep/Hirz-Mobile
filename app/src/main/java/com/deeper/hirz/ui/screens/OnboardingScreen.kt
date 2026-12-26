@@ -27,15 +27,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.deeper.hirz.R
 import com.deeper.hirz.data.HirzStore
+import com.deeper.hirz.ui.theme.HirzTheme
 import com.deeper.hirz.ui.components.HirzFooterNote
 import com.deeper.hirz.ui.components.HirzPrimaryButton
 import com.deeper.hirz.ui.components.HirzScreen
 import com.deeper.hirz.ui.components.PinDots
 import com.deeper.hirz.ui.components.PinPad
-import com.deeper.hirz.ui.theme.HirzPrimary
-import com.deeper.hirz.ui.theme.HirzText
-import com.deeper.hirz.ui.theme.HirzTextDim
-import com.deeper.hirz.ui.theme.HirzTextFaint
 
 private const val PIN_LENGTH = 4
 
@@ -45,6 +42,7 @@ private const val PIN_LENGTH = 4
  */
 @Composable
 fun OnboardingScreen(modifier: Modifier = Modifier, onDone: () -> Unit) {
+    val colors = HirzTheme.colors
     val context = LocalContext.current
     val store = remember { HirzStore.get(context) }
     var step by remember { mutableStateOf(0) }
@@ -63,7 +61,7 @@ fun OnboardingScreen(modifier: Modifier = Modifier, onDone: () -> Unit) {
             Text(
                 text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.titleMedium,
-                color = HirzTextDim,
+                color = colors.textSecondary,
             )
             Spacer(Modifier.height(20.dp))
 
@@ -72,7 +70,7 @@ fun OnboardingScreen(modifier: Modifier = Modifier, onDone: () -> Unit) {
                     Text(
                         text = stringResource(R.string.onboarding_title),
                         style = MaterialTheme.typography.headlineLarge,
-                        color = HirzText,
+                        color = colors.text,
                     )
                     Spacer(Modifier.height(38.dp))
                     Point(stringResource(R.string.onboarding_point_one))
@@ -98,7 +96,7 @@ fun OnboardingScreen(modifier: Modifier = Modifier, onDone: () -> Unit) {
                             stringResource(R.string.pin_confirm_title)
                         },
                         style = MaterialTheme.typography.titleLarge,
-                        color = HirzText,
+                        color = colors.text,
                     )
                     Spacer(Modifier.height(10.dp))
                     Text(
@@ -110,7 +108,7 @@ fun OnboardingScreen(modifier: Modifier = Modifier, onDone: () -> Unit) {
                             stringResource(R.string.pin_confirm_body)
                         },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (mismatch) HirzPrimary else HirzTextFaint,
+                        color = if (mismatch) colors.accent else colors.textSecondary,
                     )
                     Spacer(Modifier.height(34.dp))
                     PinDots(length = PIN_LENGTH, filled = entered.length)
@@ -151,14 +149,15 @@ fun OnboardingScreen(modifier: Modifier = Modifier, onDone: () -> Unit) {
 
 @Composable
 private fun Point(text: String) {
+    val colors = HirzTheme.colors
     Row(verticalAlignment = Alignment.CenterVertically) {
         Spacer(
             Modifier
                 .size(6.dp)
                 .clip(CircleShape)
-                .background(HirzPrimary),
+                .background(colors.accent),
         )
         Spacer(Modifier.width(14.dp))
-        Text(text = text, style = MaterialTheme.typography.bodyLarge, color = HirzTextDim)
+        Text(text = text, style = MaterialTheme.typography.bodyLarge, color = colors.textSecondary)
     }
 }

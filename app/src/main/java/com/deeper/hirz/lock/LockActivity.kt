@@ -80,7 +80,7 @@ class LockActivity : FragmentActivity() {
         )
 
         setContent {
-            HirzTheme {
+            HirzTheme(darkTheme = true) {
                 var entered by remember { mutableStateOf("") }
                 var wrong by remember { mutableStateOf(false) }
                 var revealed by remember { mutableStateOf(!store.current.deadMode) }

@@ -22,8 +22,7 @@ import com.deeper.hirz.ui.components.HirzRow
 import com.deeper.hirz.ui.components.HirzScreen
 import com.deeper.hirz.ui.components.HirzScreenHeader
 import com.deeper.hirz.ui.formatCount
-import com.deeper.hirz.ui.theme.HirzPrimary
-import com.deeper.hirz.ui.theme.HirzTextFaint
+import com.deeper.hirz.ui.theme.HirzTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 
@@ -32,6 +31,7 @@ import androidx.compose.material3.Text
  */
 @Composable
 fun AutoLockScreen(modifier: Modifier = Modifier) {
+    val colors = HirzTheme.colors
     val context = LocalContext.current
     val store = remember { HirzStore.get(context) }
     val state by store.state.collectAsState()
@@ -60,13 +60,13 @@ fun AutoLockScreen(modifier: Modifier = Modifier) {
                                 Text(
                                     text = stringResource(R.string.value_selected),
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = HirzPrimary,
+                                    color = colors.accent,
                                 )
                             } else {
                                 Text(
                                     text = "",
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = HirzTextFaint,
+                                    color = colors.textSecondary,
                                 )
                             }
                         },

@@ -30,6 +30,7 @@ import com.deeper.hirz.data.HirzStore
 import com.deeper.hirz.data.TrustedPlace
 import com.deeper.hirz.data.TimeWindow
 import com.deeper.hirz.ui.formatCount
+import com.deeper.hirz.ui.theme.HirzTheme
 import com.deeper.hirz.lock.Trust
 import com.deeper.hirz.system.SystemAccess
 import com.deeper.hirz.ui.components.HirzCard
@@ -40,8 +41,6 @@ import com.deeper.hirz.ui.components.HirzScreenHeader
 import com.deeper.hirz.ui.components.HirzSectionLabel
 import com.deeper.hirz.ui.components.HirzSoftButton
 import com.deeper.hirz.ui.components.HirzTile
-import com.deeper.hirz.ui.theme.HirzPrimary
-import com.deeper.hirz.ui.theme.HirzTextFaint
 
 /**
  * Where the lock steps aside: the network the phone is on right now, the place
@@ -50,12 +49,13 @@ import com.deeper.hirz.ui.theme.HirzTextFaint
 @SuppressLint("MissingPermission") // guarded by SystemAccess.hasLocation
 @Composable
 private fun Stepper(hour: Int, onChange: (Int) -> Unit) {
+    val colors = HirzTheme.colors
     androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         HirzSoftButton(text = "-", onClick = { onChange(-1) })
         Text(
             text = "${formatCount(hour)}:00",
             style = MaterialTheme.typography.titleMedium,
-            color = com.deeper.hirz.ui.theme.HirzText,
+            color = colors.text,
             modifier = Modifier.padding(horizontal = 12.dp),
         )
         HirzSoftButton(text = "+", onClick = { onChange(1) })
@@ -64,6 +64,7 @@ private fun Stepper(hour: Int, onChange: (Int) -> Unit) {
 
 @Composable
 fun RulesScreen(modifier: Modifier = Modifier) {
+    val colors = HirzTheme.colors
     val context = LocalContext.current
     val store = remember { HirzStore.get(context) }
     val state by store.state.collectAsState()
@@ -263,7 +264,7 @@ fun RulesScreen(modifier: Modifier = Modifier) {
                                 state.windows.size.toString()
                             },
                             style = MaterialTheme.typography.labelLarge,
-                            color = HirzTextFaint,
+                            color = colors.textSecondary,
                         )
                     },
                 )
@@ -273,7 +274,7 @@ fun RulesScreen(modifier: Modifier = Modifier) {
                 Text(
                     text = message.orEmpty(),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = HirzPrimary,
+                    color = colors.accent,
                     modifier = Modifier.padding(horizontal = 26.dp, vertical = 16.dp),
                 )
             }

@@ -20,13 +20,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.deeper.hirz.R
 import com.deeper.hirz.data.HirzStore
+import com.deeper.hirz.ui.theme.HirzTheme
 import com.deeper.hirz.ui.components.HirzFooterNote
 import com.deeper.hirz.ui.components.HirzScreen
 import com.deeper.hirz.ui.components.PinDots
 import com.deeper.hirz.ui.components.PinPad
-import com.deeper.hirz.ui.theme.HirzPrimary
-import com.deeper.hirz.ui.theme.HirzText
-import com.deeper.hirz.ui.theme.HirzTextFaint
 
 private const val PIN_LENGTH = 4
 
@@ -35,6 +33,7 @@ private const val PIN_LENGTH = 4
  */
 @Composable
 fun LockCodeScreen(modifier: Modifier = Modifier, onDone: () -> Unit = {}) {
+    val colors = HirzTheme.colors
     val context = LocalContext.current
     val store = remember { HirzStore.get(context) }
     var step by remember { mutableStateOf(0) }
@@ -89,13 +88,13 @@ fun LockCodeScreen(modifier: Modifier = Modifier, onDone: () -> Unit = {}) {
                     else -> stringResource(R.string.pin_confirm_title)
                 },
                 style = MaterialTheme.typography.titleLarge,
-                color = HirzText,
+                color = colors.text,
             )
             Spacer(Modifier.height(10.dp))
             Text(
                 text = error ?: stringResource(R.string.lockcode_hint),
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (error != null) HirzPrimary else HirzTextFaint,
+                color = if (error != null) colors.accent else colors.textSecondary,
             )
             Spacer(Modifier.height(34.dp))
             PinDots(length = PIN_LENGTH, filled = entered.length)

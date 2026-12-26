@@ -18,33 +18,29 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.deeper.hirz.ui.formatCount
-import com.deeper.hirz.ui.theme.HirzPrimary
-import com.deeper.hirz.ui.theme.HirzText
-import com.deeper.hirz.ui.theme.HirzTextFaint
-import com.deeper.hirz.ui.theme.HirzWhiteLow
+import com.deeper.hirz.ui.theme.HirzTheme
 
 @Composable
 fun PinDots(length: Int, filled: Int, modifier: Modifier = Modifier) {
+    val colors = HirzTheme.colors
     Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
         repeat(length) { index ->
             Box(
                 Modifier
                     .size(13.dp)
                     .clip(CircleShape)
-                    .background(if (index < filled) HirzPrimary else HirzWhiteLow),
+                    .background(if (index < filled) colors.accent else colors.surfaceHigh),
             )
         }
     }
 }
 
 /**
- * The number pad used by the lock screen and by code setup. Digits follow the
- * device locale, so Arabic shows Arabic-Indic numerals.
+ * The number pad used by the lock screen and by code setup.
  */
 @Composable
 fun PinPad(
@@ -102,11 +98,12 @@ private fun PadKey(
     muted: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val colors = HirzTheme.colors
     Box(
         modifier = modifier
             .height(64.dp)
             .clip(CircleShape)
-            .background(if (muted) Color.Transparent else HirzWhiteLow.copy(alpha = 0.08f))
+            .background(if (muted) androidx.compose.ui.graphics.Color.Transparent else colors.surfaceHigh)
             .clickable(enabled = label.isNotEmpty(), onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -118,7 +115,7 @@ private fun PadKey(
                 MaterialTheme.typography.titleLarge
             },
             fontWeight = if (muted) FontWeight.Medium else FontWeight.Normal,
-            color = if (muted) HirzTextFaint else HirzText,
+            color = if (muted) colors.textSecondary else colors.text,
             textAlign = TextAlign.Center,
         )
     }
@@ -126,14 +123,15 @@ private fun PadKey(
 
 @Composable
 fun PinHeader(title: String, subtitle: String?, modifier: Modifier = Modifier) {
+    val colors = HirzTheme.colors
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(text = title, style = MaterialTheme.typography.titleLarge, color = HirzText)
+        Text(text = title, style = MaterialTheme.typography.titleLarge, color = colors.text)
         if (subtitle != null) {
             Spacer(Modifier.height(8.dp))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
-                color = HirzTextFaint,
+                color = colors.textSecondary,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 32.dp),
             )

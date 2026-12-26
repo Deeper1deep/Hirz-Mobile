@@ -30,14 +30,10 @@ import com.deeper.hirz.R
 import com.deeper.hirz.data.ActivityEntry
 import com.deeper.hirz.data.HirzStore
 import com.deeper.hirz.data.appLabel
+import com.deeper.hirz.ui.theme.HirzTheme
 import com.deeper.hirz.ui.components.HirzFooterNote
 import com.deeper.hirz.ui.components.HirzScreen
 import com.deeper.hirz.ui.components.HirzScreenHeader
-import com.deeper.hirz.ui.theme.HirzPrimary
-import com.deeper.hirz.ui.theme.HirzText
-import com.deeper.hirz.ui.theme.HirzTextFaint
-import com.deeper.hirz.ui.theme.HirzTextMuted
-import com.deeper.hirz.ui.theme.HirzWhiteLow
 import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
@@ -48,6 +44,7 @@ import java.util.Date
  */
 @Composable
 fun ActivityScreen(modifier: Modifier = Modifier) {
+    val colors = HirzTheme.colors
     val context = LocalContext.current
     val store = remember { HirzStore.get(context) }
     val state by store.state.collectAsState()
@@ -64,7 +61,7 @@ fun ActivityScreen(modifier: Modifier = Modifier) {
                 Text(
                     text = stringResource(R.string.home_recent_empty_title),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = HirzTextMuted,
+                    color = colors.textSecondary,
                     modifier = Modifier.padding(horizontal = 26.dp, vertical = 30.dp),
                 )
             } else {
@@ -85,6 +82,7 @@ fun ActivityScreen(modifier: Modifier = Modifier) {
 
 @Composable
 private fun ActivityRow(entry: ActivityEntry) {
+    val colors = HirzTheme.colors
     val context = LocalContext.current
     val time = remember(entry.at) {
         DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(entry.at))
@@ -112,19 +110,19 @@ private fun ActivityRow(entry: ActivityEntry) {
                 .size(7.dp)
                 .clip(CircleShape)
                 .background(
-                    if (entry.kind == ActivityEntry.Kind.UNLOCKED) HirzPrimary else HirzWhiteLow,
+                    if (entry.kind == ActivityEntry.Kind.UNLOCKED) colors.accent else colors.surfaceHigh,
                 ),
         )
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(text = kindText, style = MaterialTheme.typography.titleMedium, color = HirzText)
+            Text(text = kindText, style = MaterialTheme.typography.titleMedium, color = colors.text)
             Spacer(Modifier.height(3.dp))
             Text(
                 text = listOfNotNull(label, day).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
-                color = HirzTextMuted,
+                color = colors.textSecondary,
             )
         }
-        Text(text = time, style = MaterialTheme.typography.bodySmall, color = HirzTextFaint)
+        Text(text = time, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
     }
 }
