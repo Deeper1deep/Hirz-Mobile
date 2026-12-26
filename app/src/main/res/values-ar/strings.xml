@@ -218,4 +218,6 @@
     <string name="update_available">الإصدار %1$s متاح</string>
     <string name="update_current">أنت على أحدث إصدار</string>
     <string name="update_chip">تحديث</string>
+    <string name="settings_update">التحقق من التحديثات</string>
+    <string name="settings_update_sub">أحدث إصدار من صفحة المشروع</string>
 </resources>

@@ -218,4 +218,6 @@
     <string name="update_available">Version %1$s is available</string>
     <string name="update_current">You are on the newest version</string>
     <string name="update_chip">Update</string>
+    <string name="settings_update">Check for updates</string>
+    <string name="settings_update_sub">Newest release from the project page</string>
 </resources>
