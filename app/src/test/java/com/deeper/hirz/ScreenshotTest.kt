@@ -18,6 +18,7 @@ import com.deeper.hirz.data.HirzStore
 import com.deeper.hirz.data.InstalledApp
 import com.deeper.hirz.data.TimeWindow
 import com.deeper.hirz.data.TrustedPlace
+import com.deeper.hirz.lock.LockContent
 import com.deeper.hirz.system.UpdateStatus
 import com.deeper.hirz.ui.Session
 import com.deeper.hirz.ui.nav.HirzRoot
