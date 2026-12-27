@@ -89,6 +89,7 @@ fun SchedulesScreen(
                     HirzRow(
                         title = range,
                         subtitle = if (overnight) "$days · $nextDay" else days,
+                        stackTrailing = true,
                         trailing = {
                             StatusBadge(
                                 stringResource(if (active) R.string.schedule_active else R.string.schedule_inactive),

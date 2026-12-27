@@ -1,5 +1,7 @@
 package com.deeper.hirz
 
+import com.deeper.hirz.ui.LanguageMode
+import com.deeper.hirz.ui.AppPrefs
 import android.content.Context
 import android.graphics.drawable.ColorDrawable
 import androidx.compose.foundation.background
@@ -66,7 +68,13 @@ abstract class Screens(
 
     @Before
     fun seed() {
-        Locale.setDefault(Locale.forLanguageTag(language))
+        // The same choice and locale the app itself applies, so settings shows the right language.
+        val arabic = language == "ar"
+        AppPrefs.setLanguage(
+            ApplicationProvider.getApplicationContext(),
+            if (arabic) LanguageMode.ARABIC else LanguageMode.ENGLISH,
+        )
+        Locale.setDefault(Locale.forLanguageTag(if (arabic) "ar-EG-u-nu-latn" else language))
         store.reset()
         store.setPin("1234")
         Session.lock()

@@ -55,6 +55,7 @@ private fun PermissionCard(access: Access, granted: Boolean, required: Boolean, 
             title = stringResource(access.title),
             subtitle = stringResource(access.why),
             leading = { HirzIcon(access.icon, tone) },
+            stackTrailing = true,
             trailing = {
                 StatusBadge(
                     stringResource(

@@ -45,7 +45,6 @@ import com.deeper.hirz.ui.components.HirzPage
 import com.deeper.hirz.ui.components.HirzRow
 import com.deeper.hirz.ui.components.PageGutter
 import com.deeper.hirz.ui.components.SectionTitle
-import com.deeper.hirz.ui.components.StatusBadge
 import com.deeper.hirz.ui.components.Tone
 import com.deeper.hirz.ui.components.rememberOnResume
 import com.deeper.hirz.ui.rememberAccessRequest
@@ -149,6 +148,7 @@ fun WifiScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
                         icon = R.drawable.ic_wifi,
                         tone = if (ssid == current) Tone.SUCCESS else Tone.NEUTRAL,
                         trailing = { RowActions(ssid, { editing = ssid }, { removing = ssid }) },
+                        stackTrailing = true,
                     )
                 }
             }
@@ -312,22 +312,21 @@ fun PlacesScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
             HirzCard {
                 state.places.forEachIndexed { index, place ->
                     val inside = usable?.let { distance(it, place) <= place.radiusMeters }
+                    val where = stringResource(
+                        when (inside) {
+                            true -> R.string.place_inside
+                            false -> R.string.place_outside
+                            null -> R.string.place_unknown
+                        },
+                    )
+                    val radius = stringResource(R.string.place_radius, place.radiusMeters.roundToInt().toString())
                     HirzRow(
                         title = place.label,
-                        subtitle = stringResource(R.string.place_radius, place.radiusMeters.roundToInt().toString()),
-                        leading = {
-                            StatusBadge(
-                                stringResource(
-                                    when (inside) {
-                                        true -> R.string.place_inside
-                                        false -> R.string.place_outside
-                                        null -> R.string.place_unknown
-                                    },
-                                ),
-                                if (inside == true) Tone.SUCCESS else Tone.NEUTRAL,
-                            )
-                        },
+                        subtitle = "$radius · $where",
+                        icon = R.drawable.ic_place,
+                        tone = if (inside == true) Tone.SUCCESS else Tone.NEUTRAL,
                         trailing = { RowActions(place.label, { editing = index }, { removing = index }) },
+                        stackTrailing = true,
                     )
                 }
             }

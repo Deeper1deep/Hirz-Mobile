@@ -21,7 +21,17 @@ fun formatMinute(context: Context, minute: Int): String {
 
 fun formatTime(context: Context, at: Long): String {
     val pattern = if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a"
-    return SimpleDateFormat(pattern, Locale.getDefault()).format(Date(at))
+    return SimpleDateFormat(pattern, Locale.getDefault()).format(Date(at)).westernDigits()
 }
 
-fun formatDay(at: Long): String = SimpleDateFormat("EEEE d MMMM", Locale.getDefault()).format(Date(at))
+fun formatDay(at: Long): String =
+    SimpleDateFormat("EEEE d MMMM", Locale.getDefault()).format(Date(at)).westernDigits()
+
+/** Date formatters may ignore the locale's Latin-digit setting, so it is applied here too. */
+fun String.westernDigits(): String = map {
+    when (it) {
+        in '\u0660'..'\u0669' -> '0' + (it - '\u0660')
+        in '\u06F0'..'\u06F9' -> '0' + (it - '\u06F0')
+        else -> it
+    }
+}.joinToString("")

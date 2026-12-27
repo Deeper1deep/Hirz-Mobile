@@ -387,7 +387,13 @@ fun UpdatesScreen(
             status.notes?.let {
                 SectionTitle(stringResource(R.string.updates_notes))
                 HirzCard {
-                    Text(it, style = MaterialTheme.typography.bodyMedium, color = HirzTheme.colors.text, modifier = Modifier.padding(16.dp))
+                    // Release notes may be in either language: lay them out by their own direction.
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content),
+                        color = HirzTheme.colors.text,
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    )
                 }
             }
             status.sha256?.let {

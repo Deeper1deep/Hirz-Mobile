@@ -1,5 +1,6 @@
 package com.deeper.hirz
 
+import com.deeper.hirz.ui.westernDigits
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.deeper.hirz.data.ActivityEntry
@@ -200,5 +201,15 @@ class HirzLogicTest {
         val state = HirzState(trustedWifi = emptySet())
         assertFalse(Trust.onTrustedWifi(context, state))
         assertFalse(Trust.atTrustedPlace(context, state))
+    }
+}
+
+class DigitsTest {
+    @Test
+    fun arabicAndPersianDigitsBecomeWestern() {
+        org.junit.Assert.assertEquals(
+            "10:05 م - 26",
+            "\u0661\u0660:\u0660\u0665 م - \u06F2\u06F6".westernDigits(),
+        )
     }
 }

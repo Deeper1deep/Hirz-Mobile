@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -233,7 +234,10 @@ private fun RowBody(
     modifier: Modifier,
     leading: (@Composable () -> Unit)?,
     trailing: (@Composable () -> Unit)?,
+    stackTrailing: Boolean = false,
 ) {
+    // With large text a badge or buttons beside the words squeeze them letter by letter.
+    val below = stackTrailing && LocalDensity.current.fontScale >= 1.3f
     Row(
         modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -247,8 +251,12 @@ private fun RowBody(
             if (subtitle != null) {
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = HirzTheme.colors.textSecondary)
             }
+            if (below && trailing != null) {
+                Spacer(Modifier.height(6.dp))
+                trailing()
+            }
         }
-        if (trailing != null) {
+        if (trailing != null && !below) {
             Spacer(Modifier.width(12.dp))
             trailing()
         }
@@ -265,6 +273,7 @@ fun HirzRow(
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
+    stackTrailing: Boolean = false,
 ) {
     RowBody(
         title,
@@ -283,6 +292,7 @@ fun HirzRow(
         } else {
             null
         },
+        stackTrailing,
     )
 }
 
