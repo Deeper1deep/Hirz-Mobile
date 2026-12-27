@@ -327,7 +327,8 @@ fun ToggleRow(
         subtitle,
         Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
         icon?.let { { HirzIcon(it, if (checked) Tone.ACCENT else Tone.NEUTRAL) } },
-    ) { HirzSwitch(checked, null) }
+        trailing = { HirzSwitch(checked, null) },
+    )
 }
 
 @Composable
