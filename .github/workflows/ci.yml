@@ -43,22 +43,3 @@ jobs:
           name: hirz-screens
           path: app/build/screenshots/*.png
           if-no-files-found: warn
-
-      # TEMPORARY: the renders are read back from the job log. Remove before review.
-      - name: Screens into log
-        if: always()
-        run: |
-          cat app/build/intermediates/lint_intermediate_text_report/*/*/lint-results-debug.txt 2>/dev/null | head -80 || true
-          pip install --quiet pillow
-          python3 - <<'PY'
-          import base64, glob, io, os
-          from PIL import Image
-          for f in sorted(glob.glob('app/build/screenshots/*.png')):
-              im = Image.open(f).convert('RGB')
-              im = im.resize((320, round(im.height * 320 / im.width)))
-              out = io.BytesIO(); im.save(out, 'JPEG', quality=62)
-              data = base64.b64encode(out.getvalue()).decode()
-              print('SHOT-BEGIN ' + os.path.basename(f)[:-4])
-              for i in range(0, len(data), 400): print(data[i:i+400])
-              print('SHOT-END')
-          PY
