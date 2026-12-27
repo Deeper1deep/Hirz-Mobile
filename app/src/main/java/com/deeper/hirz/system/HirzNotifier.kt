@@ -10,6 +10,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.deeper.hirz.MainActivity
 import com.deeper.hirz.R
+import com.deeper.hirz.ui.AppPrefs
 
 /**
  * Two notifications, both Hirz's own:
@@ -24,7 +25,8 @@ object HirzNotifier {
     private const val STATUS_ID = 1001
     private const val HIDDEN_BASE = 2000
 
-    fun ensureChannels(context: Context) {
+    fun ensureChannels(base: Context) {
+        val context = AppPrefs.localized(base)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             ?: return
         val status = NotificationChannel(
@@ -63,11 +65,12 @@ object HirzNotifier {
 
     /** The ongoing "protection is on" line, and the way back in with no icon. */
     @SuppressLint("MissingPermission")
-    fun showStatus(context: Context, lockedCount: Int) {
+    fun showStatus(base: Context, lockedCount: Int) {
+        val context = AppPrefs.localized(base)
         if (!canNotify(context)) return
         ensureChannels(context)
         val notification = NotificationCompat.Builder(context, CHANNEL_STATUS)
-            .setSmallIcon(R.drawable.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_hirz)
             .setContentTitle(context.getString(R.string.notif_status_title))
             .setContentText(context.getString(R.string.notif_status_text, lockedCount))
             .setOngoing(true)
@@ -88,11 +91,12 @@ object HirzNotifier {
      * notification listener cannot rewrite another app's notification in place.
      */
     @SuppressLint("MissingPermission")
-    fun showHiddenNotice(context: Context, appLabel: String, packageName: String) {
+    fun showHiddenNotice(base: Context, appLabel: String, packageName: String) {
+        val context = AppPrefs.localized(base)
         if (!canNotify(context)) return
         ensureChannels(context)
         val notification = NotificationCompat.Builder(context, CHANNEL_HIDDEN)
-            .setSmallIcon(R.drawable.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_hirz)
             .setContentTitle(appLabel)
             .setContentText(context.getString(R.string.notif_hidden_text))
             .setAutoCancel(true)

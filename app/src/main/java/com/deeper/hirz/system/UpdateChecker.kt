@@ -14,6 +14,8 @@ data class UpdateStatus(
     val latestVersion: String? = null,
     val downloadUrl: String? = null,
     val failed: Boolean = false,
+    val notes: String? = null,
+    val sha256: String? = null,
 )
 
 /**
@@ -38,17 +40,23 @@ object UpdateChecker {
                 val json = JSONObject(body)
                 val tag = json.optString("tag_name").trimStart('v', 'V')
                 val page = json.optString("html_url")
-                val assetUrl = json.optJSONArray("assets")?.let { assets ->
+                val asset = json.optJSONArray("assets")?.let { assets ->
                     (0 until assets.length())
                         .map { assets.getJSONObject(it) }
                         .firstOrNull { it.optString("name").endsWith(".apk") }
-                        ?.optString("browser_download_url")
                 }
+                val assetUrl = asset?.optString("browser_download_url")
+                // The checksum GitHub lists for the file, shown for the person to compare.
+                val digest = asset?.optString("digest")
+                    ?.takeIf { it.startsWith("sha256:") }
+                    ?.removePrefix("sha256:")
                 UpdateStatus(
                     checked = true,
                     latestVersion = tag.ifEmpty { null },
                     downloadUrl = assetUrl?.ifEmpty { null } ?: page.ifEmpty { null },
                     failed = false,
+                    notes = json.optString("body").takeIf { it.isNotBlank() && it != "null" },
+                    sha256 = digest,
                 )
             } finally {
                 connection.disconnect()

@@ -9,6 +9,8 @@ data class InstalledApp(
     val packageName: String,
     val label: String,
     val icon: Drawable,
+    /** ApplicationInfo.CATEGORY_*, as the app declares it; -1 when it declares none. */
+    val category: Int = -1,
 )
 
 /**
@@ -28,6 +30,7 @@ fun loadInstalledApps(context: Context): List<InstalledApp> {
                 packageName = packageName,
                 label = info.loadLabel(manager).toString(),
                 icon = info.loadIcon(manager),
+                category = info.activityInfo.applicationInfo?.category ?: -1,
             )
         }.getOrNull()
     }.sortedBy { it.label }

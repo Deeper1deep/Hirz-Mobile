@@ -1,48 +1,48 @@
 package com.deeper.hirz.lock
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
-import androidx.biometric.BiometricManager
-import androidx.biometric.BiometricPrompt
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import com.deeper.hirz.R
 import com.deeper.hirz.data.ActivityEntry
 import com.deeper.hirz.data.HirzStore
 import com.deeper.hirz.data.appLabel
-import com.deeper.hirz.ui.components.HirzPrimaryButton
-import com.deeper.hirz.ui.components.HirzScreen
-import com.deeper.hirz.ui.components.HirzTile
-import com.deeper.hirz.ui.components.PinDots
-import com.deeper.hirz.ui.components.PinPad
-import com.deeper.hirz.ui.theme.HirzPrimary
-import com.deeper.hirz.ui.theme.HirzText
-import com.deeper.hirz.ui.theme.HirzTextFaint
-import com.deeper.hirz.ui.theme.HirzTextMuted
+import com.deeper.hirz.ui.AppPrefs
+import com.deeper.hirz.ui.ThemeMode
+import com.deeper.hirz.ui.auth.VerifyPin
+import com.deeper.hirz.ui.components.AppIcon
+import com.deeper.hirz.ui.components.HirzOutlineButton
 import com.deeper.hirz.ui.theme.HirzTheme
 
 /**
@@ -54,7 +54,6 @@ class LockActivity : FragmentActivity() {
 
     companion object {
         const val EXTRA_PACKAGE = "com.deeper.hirz.extra.PACKAGE"
-        private const val PIN_LENGTH = 4
     }
 
     private var targetPackage by mutableStateOf("")
@@ -63,8 +62,13 @@ class LockActivity : FragmentActivity() {
     @androidx.annotation.VisibleForTesting
     fun lockedPackage(): String = targetPackage
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppPrefs.localized(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         targetPackage = intent.getStringExtra(EXTRA_PACKAGE).orEmpty()
         if (targetPackage.isEmpty()) {
             finish()
@@ -72,7 +76,6 @@ class LockActivity : FragmentActivity() {
         }
 
         val store = HirzStore.get(this)
-        val label = appLabel(this, targetPackage)
         LockGuard.lockNow(targetPackage)
 
         onBackPressedDispatcher.addCallback(
@@ -85,97 +88,33 @@ class LockActivity : FragmentActivity() {
         )
 
         setContent {
-            HirzTheme(darkTheme = true) {
-                var entered by remember(targetPackage) { mutableStateOf("") }
-                var wrong by remember(targetPackage) { mutableStateOf(false) }
-                var revealed by remember(targetPackage) { mutableStateOf(!store.current.deadMode) }
-                var lockedFor by remember { mutableStateOf(store.lockoutRemainingMs()) }
-
-                fun submit(pin: String) {
-                    if (store.lockoutRemainingMs() > 0) {
-                        lockedFor = store.lockoutRemainingMs()
-                        entered = ""
-                        return
-                    }
-                    if (store.verifyOrSetPin(pin)) {
-                        LockGuard.markUnlocked(targetPackage, store.current.autoLockSeconds)
-                        store.log(ActivityEntry.Kind.UNLOCKED, targetPackage)
-                        finish()
-                    } else {
-                        wrong = true
-                        entered = ""
-                        lockedFor = store.lockoutRemainingMs()
-                        store.log(ActivityEntry.Kind.REFUSED, targetPackage)
-                    }
-                }
-
-                if (!revealed) {
-                    DeadScreen(
-                        onClose = { leave() },
-                        onReveal = { revealed = true },
-                    )
-                } else {
-                    HirzScreen {
-                        Column(
-                            modifier = Modifier.fillMaxSize(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Spacer(Modifier.height(64.dp))
-                            HirzTile(letter = label.take(1), size = 74)
-                            Spacer(Modifier.height(20.dp))
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.titleLarge,
-                                color = HirzText,
-                            )
-                            Spacer(Modifier.height(7.dp))
-                            Text(
-                                text = when {
-                                    lockedFor > 0 -> stringResource(
-                                        R.string.lock_locked_out,
-                                        ((lockedFor + 999) / 1000).toString(),
-                                    )
-                                    wrong -> stringResource(R.string.lock_wrong_pin)
-                                    else -> stringResource(R.string.settings_pin_value)
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (wrong) HirzPrimary else HirzTextFaint,
-                            )
-                            Spacer(Modifier.height(36.dp))
-                            PinDots(length = PIN_LENGTH, filled = entered.length)
-                            Spacer(Modifier.weight(1f))
-                            PinPad(
-                                onDigit = { digit ->
-                                    lockedFor = store.lockoutRemainingMs()
-                                    if (lockedFor == 0L && entered.length < PIN_LENGTH) {
-                                        entered += digit
-                                        if (entered.length == PIN_LENGTH) submit(entered)
-                                    }
-                                },
-                                onDelete = {
-                                    if (entered.isNotEmpty()) entered = entered.dropLast(1)
-                                    wrong = false
-                                },
-                                onBiometric = if (biometricAvailable()) {
-                                    { promptBiometric() }
-                                } else {
-                                    null
-                                },
-                                biometricLabel = if (biometricAvailable()) {
-                                    stringResource(R.string.lock_biometric_short)
-                                } else {
-                                    ""
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 40.dp),
-                            )
-                            Spacer(Modifier.height(44.dp))
+            val mode by AppPrefs.theme(this).collectAsState()
+            val dark = when (mode) {
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+                else -> isSystemInDarkTheme()
+            }
+            HirzTheme(darkTheme = dark) {
+                // A retarget starts the screen over: no half-typed code carries across.
+                key(targetPackage) {
+                    var revealed by remember { mutableStateOf(!store.current.deadMode) }
+                    Box(Modifier.fillMaxSize().background(HirzTheme.colors.background).systemBarsPadding()) {
+                        if (revealed) {
+                            LockContent(store, targetPackage, onUnlocked = ::unlock)
+                        } else {
+                            DeadScreen(onClose = ::leave, onReveal = { revealed = true })
                         }
                     }
                 }
             }
         }
+    }
+
+    private fun unlock() {
+        val store = HirzStore.get(this)
+        LockGuard.markUnlocked(targetPackage, store.current.autoLockSeconds)
+        store.log(ActivityEntry.Kind.UNLOCKED, targetPackage)
+        finish()
     }
 
     /**
@@ -199,73 +138,49 @@ class LockActivity : FragmentActivity() {
         if (next.isEmpty() || next == targetPackage) return
         targetPackage = next
     }
+}
 
-    private fun biometricAvailable(): Boolean =
-        BiometricManager.from(this)
-            .canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) ==
-            BiometricManager.BIOMETRIC_SUCCESS
-
-    private fun promptBiometric() {
-        val store = HirzStore.get(this)
-        val prompt = BiometricPrompt(
-            this,
-            ContextCompat.getMainExecutor(this),
-            object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(
-                    result: BiometricPrompt.AuthenticationResult,
-                ) {
-                    LockGuard.markUnlocked(targetPackage, store.current.autoLockSeconds)
-                    store.log(ActivityEntry.Kind.UNLOCKED, targetPackage)
-                    finish()
-                }
-
-                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) = Unit
-            },
-        )
-        prompt.authenticate(
-            BiometricPrompt.PromptInfo.Builder()
-                .setTitle(getString(R.string.lock_biometric_title))
-                .setNegativeButtonText(getString(R.string.lock_use_pin))
-                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK)
-                .build(),
-        )
-    }
+@Composable
+fun LockContent(store: HirzStore, packageName: String, onUnlocked: () -> Unit) {
+    val context = LocalContext.current
+    val label = remember(packageName) { appLabel(context, packageName) }
+    VerifyPin(
+        store = store,
+        header = { AppIcon(packageName, 76.dp) },
+        title = label,
+        onVerified = onUnlocked,
+        onRefused = { store.log(ActivityEntry.Kind.REFUSED, packageName) },
+    )
 }
 
 /**
- * Dead mode: what an intruder sees. Deliberately blank, no branding, no green.
+ * Dead mode: what an intruder sees. Deliberately blank, no branding.
  * A long press on the message brings the real code pad back for the owner.
  */
 @Composable
 private fun DeadScreen(onClose: () -> Unit, onReveal: () -> Unit) {
-    HirzScreen {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text(
-                text = stringResource(R.string.dead_title),
-                style = MaterialTheme.typography.titleMedium,
-                color = HirzTextMuted,
-                modifier = Modifier.pointerInput(Unit) {
-                    detectTapGestures(onLongPress = { onReveal() })
-                },
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = stringResource(R.string.dead_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = HirzTextFaint,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 46.dp),
-            )
-            Spacer(Modifier.height(34.dp))
-            HirzPrimaryButton(
-                text = stringResource(R.string.dead_close),
-                onClick = onClose,
-                modifier = Modifier.padding(horizontal = 60.dp),
-            )
-        }
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = stringResource(R.string.dead_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = HirzTheme.colors.textSecondary,
+            modifier = Modifier.pointerInput(Unit) {
+                detectTapGestures(onLongPress = { onReveal() })
+            },
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.dead_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = HirzTheme.colors.textSecondary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 48.dp),
+        )
+        Spacer(Modifier.height(32.dp))
+        HirzOutlineButton(stringResource(R.string.dead_close), onClose, Modifier.padding(horizontal = 64.dp))
     }
 }

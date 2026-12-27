@@ -9,6 +9,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.time.DayOfWeek
+import java.time.format.TextStyle
+import java.util.Locale
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
@@ -30,18 +33,24 @@ data class TimeWindow(
     val days: Int = ALL_DAYS,
 ) {
     fun covers(minuteOfDay: Int, dayIndex: Int = 0): Boolean {
-        if (days and (1 shl dayIndex) == 0) return false
-        return if (startMinute <= endMinute) {
-            minuteOfDay in startMinute..endMinute
-        } else {
-            // A window that crosses midnight.
-            minuteOfDay >= startMinute || minuteOfDay <= endMinute
-        }
+        fun on(day: Int) = days and (1 shl day) != 0
+        if (startMinute <= endMinute) return on(dayIndex) && minuteOfDay in startMinute..endMinute
+        // A window that crosses midnight belongs to the day it starts on, so the
+        // early-morning part is checked against the day before.
+        return (on(dayIndex) && minuteOfDay >= startMinute) ||
+            (on((dayIndex + 6) % 7) && minuteOfDay <= endMinute)
     }
 
     fun dayLabels(): String = (0 until 7)
         .filter { days and (1 shl it) != 0 }
         .joinToString("")
+
+    /** The day names of the mask, in the given order and language. */
+    fun dayLabels(locale: Locale = Locale.getDefault(), order: List<Int> = (0 until 7).toList()): String = order
+        .filter { days and (1 shl it) != 0 }
+        .joinToString(if (locale.language == "ar") "\u060C " else ", ") {
+            DayOfWeek.of(it + 1).getDisplayName(TextStyle.SHORT, locale)
+        }
 
     companion object {
         const val ALL_DAYS = 0b1111111
@@ -59,6 +68,7 @@ data class ActivityEntry(
 data class HirzState(
     val lockedApps: Set<String> = emptySet(),
     val pinHash: String? = null,
+    val recoveryHash: String? = null,
     val autoLockSeconds: Int = 60,
     val hideNotificationContent: Boolean = true,
     val hideIcon: Boolean = false,
@@ -93,6 +103,7 @@ class HirzStore private constructor(context: Context) {
             HirzState(
                 lockedApps = json.optJSONArray("locked")?.toStringSet() ?: emptySet(),
                 pinHash = json.optString("pinHash").takeIf { it.isNotEmpty() },
+                recoveryHash = json.optString("recoveryHash").takeIf { it.isNotEmpty() },
                 autoLockSeconds = json.optInt("autoLockSeconds", 60),
                 hideNotificationContent = json.optBoolean("hideNotificationContent", true),
                 hideIcon = json.optBoolean("hideIcon", false),
@@ -141,6 +152,7 @@ class HirzStore private constructor(context: Context) {
         val json = JSONObject().apply {
             put("locked", JSONArray(next.lockedApps.toList()))
             put("pinHash", next.pinHash ?: "")
+            put("recoveryHash", next.recoveryHash ?: "")
             put("autoLockSeconds", next.autoLockSeconds)
             put("hideNotificationContent", next.hideNotificationContent)
             put("hideIcon", next.hideIcon)
@@ -188,12 +200,8 @@ class HirzStore private constructor(context: Context) {
     }
 
     fun setPin(pin: String) {
-        val salt = ByteArray(SALT_BYTES).also { SecureRandom().nextBytes(it) }
-        val encoded = "pbkdf2\$" + ITERATIONS + "\$" +
-            Base64.encodeToString(salt, Base64.NO_WRAP) + "\$" +
-            derive(pin, salt, ITERATIONS)
         clearFailures()
-        write(current.copy(pinHash = encoded))
+        write(current.copy(pinHash = encode(pin)))
     }
 
     /**
@@ -207,18 +215,62 @@ class HirzStore private constructor(context: Context) {
             setPin(pin)
             return true
         }
-        val parts = stored.split('$')
-        val ok = parts.size == 4 && parts[0] == "pbkdf2" && runCatching {
-            val iterations = parts[1].toInt()
-            val salt = Base64.decode(parts[2], Base64.NO_WRAP)
-            val expected = parts[3]
-            MessageDigest.isEqual(
-                derive(pin, salt, iterations).toByteArray(),
-                expected.toByteArray(),
-            )
-        }.getOrDefault(false)
+        val ok = matches(pin, stored)
         if (ok) clearFailures() else registerFailure()
         return ok
+    }
+
+    /**
+     * Creates a new recovery code, replacing any earlier one. Only its salted
+     * hash is kept, so the returned text is the one chance to write it down.
+     */
+    fun createRecoveryCode(): String {
+        val random = SecureRandom()
+        val code = String(CharArray(RECOVERY_LENGTH) { RECOVERY_ALPHABET[random.nextInt(RECOVERY_ALPHABET.length)] })
+        write(current.copy(recoveryHash = encode(code)))
+        return code.chunked(4).joinToString("-")
+    }
+
+    /** Shares the code pad's rate limit, so it is not a way around the lockout. */
+    fun verifyRecoveryCode(input: String): Boolean {
+        if (lockoutRemainingMs() > 0) return false
+        val stored = current.recoveryHash ?: return false
+        val ok = matches(normaliseRecovery(input), stored)
+        if (ok) clearFailures() else registerFailure()
+        return ok
+    }
+
+    /** Sets the new code and spends the recovery code: each one works once. */
+    fun resetPinAfterRecovery(pin: String) {
+        clearFailures()
+        write(current.copy(pinHash = encode(pin), recoveryHash = null))
+    }
+
+    private fun normaliseRecovery(input: String): String =
+        input.mapNotNull { char ->
+            val digit = Character.digit(char, 10)
+            when {
+                digit >= 0 -> '0' + digit
+                char.isLetter() -> char.uppercaseChar()
+                else -> null
+            }
+        }.joinToString("")
+
+    private fun encode(secret: String): String {
+        val salt = ByteArray(SALT_BYTES).also { SecureRandom().nextBytes(it) }
+        return "pbkdf2\$" + ITERATIONS + "\$" +
+            Base64.encodeToString(salt, Base64.NO_WRAP) + "\$" +
+            derive(secret, salt, ITERATIONS)
+    }
+
+    private fun matches(secret: String, stored: String): Boolean {
+        val parts = stored.split('$')
+        return parts.size == 4 && parts[0] == "pbkdf2" && runCatching {
+            MessageDigest.isEqual(
+                derive(secret, Base64.decode(parts[2], Base64.NO_WRAP), parts[1].toInt()).toByteArray(),
+                parts[3].toByteArray(),
+            )
+        }.getOrDefault(false)
     }
 
     fun hasPin(): Boolean = current.pinHash != null
@@ -265,30 +317,28 @@ class HirzStore private constructor(context: Context) {
 
     fun addPlace(place: TrustedPlace) = write(current.copy(places = current.places + place))
 
-    fun removePlace(label: String) =
-        write(current.copy(places = current.places.filterNot { it.label == label }))
+    fun updatePlaceAt(index: Int, place: TrustedPlace) {
+        if (index !in current.places.indices) return
+        write(current.copy(places = current.places.mapIndexed { i, old -> if (i == index) place else old }))
+    }
+
+    /** By position, because two places may share a name. */
+    fun removePlaceAt(index: Int) {
+        if (index !in current.places.indices) return
+        write(current.copy(places = current.places.filterIndexed { i, _ -> i != index }))
+    }
+
+    /** Renaming keeps the network trusted under its corrected name. */
+    fun renameWifi(old: String, new: String) =
+        write(current.copy(trustedWifi = current.trustedWifi - old + new))
 
     /** A window replaces any identical one, so repeated taps cannot pile up. */
     fun addWindow(window: TimeWindow) {
-        val without = current.windows.filterNot {
-            it.packageName == window.packageName &&
-                it.startMinute == window.startMinute &&
-                it.endMinute == window.endMinute
-        }
-        write(current.copy(windows = without + window))
+        write(current.copy(windows = current.windows - window + window))
     }
 
-    fun removeWindow(packageName: String, startMinute: Int, endMinute: Int) {
-        write(
-            current.copy(
-                windows = current.windows.filterNot {
-                    it.packageName == packageName &&
-                        it.startMinute == startMinute &&
-                        it.endMinute == endMinute
-                },
-            ),
-        )
-    }
+    fun removeWindow(window: TimeWindow) =
+        write(current.copy(windows = current.windows.filterNot { it == window }))
 
     fun clearWindows() = write(current.copy(windows = emptyList()))
 
@@ -321,6 +371,9 @@ class HirzStore private constructor(context: Context) {
         private const val KEY_LOCKOUT_UNTIL = "lockoutUntil"
         private const val MAX_ACTIVITY = 200
         private const val SALT_BYTES = 16
+        private const val RECOVERY_LENGTH = 12
+        // No 0/O or 1/I/L, so a handwritten code reads back unambiguously.
+        private const val RECOVERY_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
         private const val ITERATIONS = 120_000
         private const val FREE_ATTEMPTS = 5
         private const val BASE_LOCKOUT_MS = 30_000L

@@ -1,11 +1,13 @@
 package com.deeper.hirz
 
+import com.deeper.hirz.ui.westernDigits
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.deeper.hirz.data.ActivityEntry
 import com.deeper.hirz.data.HirzState
 import com.deeper.hirz.data.HirzStore
 import com.deeper.hirz.data.TimeWindow
+import com.deeper.hirz.data.TrustedPlace
 import com.deeper.hirz.lock.LockGuard
 import com.deeper.hirz.lock.Trust
 import org.junit.Assert.assertEquals
@@ -18,6 +20,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.Calendar
+import java.util.Locale
 
 /**
  * The parts of Hirz that must be right for the lock to mean anything: the code,
@@ -157,9 +160,56 @@ class HirzLogicTest {
     }
 
     @Test
+    fun anOvernightWindowBelongsToTheDayItStarts() {
+        // Thursday only, 22:00 to 01:00. Monday is day 0, so Thursday is 3.
+        val window = TimeWindow("com.example.chat", 22 * 60, 60, days = 1 shl 3)
+        assertTrue(window.covers(22 * 60 + 30, 3))
+        assertTrue(window.covers(30, 4)) // 00:30 Friday
+        assertFalse(window.covers(30, 3)) // 00:30 Thursday
+        assertFalse(window.covers(22 * 60 + 30, 4))
+        assertFalse(window.covers(2 * 60, 4))
+    }
+
+    @Test
+    fun anOvernightSundayWindowRunsIntoMonday() {
+        val window = TimeWindow("com.example.chat", 23 * 60, 60, days = 1 shl 6)
+        assertTrue(window.covers(30, 0))
+        assertFalse(window.covers(30, 6))
+    }
+
+    @Test
+    fun scheduleDaysAreShownAsNames() {
+        val window = TimeWindow("com.example.chat", 0, 60, days = 0b0001001)
+        assertEquals("Mon, Thu", window.dayLabels(Locale.ENGLISH))
+    }
+
+    @Test
+    fun removingAPlaceLeavesTheOtherOneWithTheSameName() {
+        val first = TrustedPlace("Home", 30.0, 31.0)
+        val second = TrustedPlace("Home", 29.0, 30.0)
+        // A fresh instance for both sides: the shared one may hold another test's storage.
+        val writer = HirzStore.newInstance(context)
+        writer.addPlace(first)
+        writer.addPlace(second)
+        writer.removePlaceAt(0)
+        assertEquals(listOf(second), writer.current.places)
+        assertEquals(listOf(second), HirzStore.newInstance(context).current.places)
+    }
+
+    @Test
     fun noTrustedNetworkMeansNoBypass() {
         val state = HirzState(trustedWifi = emptySet())
         assertFalse(Trust.onTrustedWifi(context, state))
         assertFalse(Trust.atTrustedPlace(context, state))
+    }
+}
+
+class DigitsTest {
+    @Test
+    fun arabicAndPersianDigitsBecomeWestern() {
+        org.junit.Assert.assertEquals(
+            "10:05 م - 26",
+            "\u0661\u0660:\u0660\u0665 م - \u06F2\u06F6".westernDigits(),
+        )
     }
 }

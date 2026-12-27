@@ -26,6 +26,16 @@ Everything else works with no network. The only network call in the app is the u
 - `HirzNotificationService` replaces a locked app's notification with a content-free one.
 - `HirzStore` keeps everything in one JSON document in private preferences. No database, no network.
 
+## Interface
+
+- Arabic by default with full right-to-left layout; English and "follow the phone" in Settings. Western digits in both.
+- Light, dark, or follow the system. IBM Plex Sans Arabic (SIL OFL, see `LICENSES`).
+- Four tabs: Home, Apps, Security, Settings. Onboarding asks for one permission per step and reads its real state.
+- Opening Hirz itself needs the code (or a fingerprint, where one is enrolled), and it locks again whenever it leaves the screen.
+- An optional recovery code resets a forgotten code. Only its hash is stored.
+
+Not implemented: in-app update download, checksum verification and installer (the update screen hands the download to the browser and labels the published SHA-256 as unverified), and per-app notification exceptions.
+
 ## Building
 
 ```bash

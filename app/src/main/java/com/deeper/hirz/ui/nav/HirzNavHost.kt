@@ -1,194 +1,204 @@
 package com.deeper.hirz.ui.nav
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.deeper.hirz.R
-import com.deeper.hirz.data.HirzStore
-import com.deeper.hirz.system.SystemAccess
+import com.deeper.hirz.ui.AppPrefs
+import com.deeper.hirz.ui.Session
+import com.deeper.hirz.ui.auth.VerifyPin
+import com.deeper.hirz.ui.components.HirzIcon
+import com.deeper.hirz.ui.components.Tone
+import com.deeper.hirz.ui.screens.AboutScreen
 import com.deeper.hirz.ui.screens.ActivityScreen
 import com.deeper.hirz.ui.screens.AddAppsScreen
-import com.deeper.hirz.ui.screens.AutoLockScreen
-import com.deeper.hirz.ui.screens.AutomationScreen
+import com.deeper.hirz.ui.screens.AppDetailScreen
+import com.deeper.hirz.ui.screens.AppsScreen
 import com.deeper.hirz.ui.screens.HiddenAccessScreen
 import com.deeper.hirz.ui.screens.HomeScreen
 import com.deeper.hirz.ui.screens.LockCodeScreen
-import com.deeper.hirz.ui.screens.NotificationPrivacyScreen
+import com.deeper.hirz.ui.screens.NotificationsScreen
 import com.deeper.hirz.ui.screens.OnboardingScreen
-import com.deeper.hirz.ui.screens.PermissionsScreen
-import com.deeper.hirz.ui.screens.ProtectedAppsScreen
-import com.deeper.hirz.ui.screens.RulesScreen
+import com.deeper.hirz.ui.screens.PlacesScreen
+import com.deeper.hirz.ui.screens.RecoveryScreen
+import com.deeper.hirz.ui.screens.ScheduleEditScreen
+import com.deeper.hirz.ui.screens.SchedulesScreen
+import com.deeper.hirz.ui.screens.SecurityScreen
 import com.deeper.hirz.ui.screens.SettingsScreen
-import com.deeper.hirz.ui.screens.TimeWindowsScreen
+import com.deeper.hirz.ui.screens.UpdatesScreen
+import com.deeper.hirz.ui.screens.WifiScreen
+import com.deeper.hirz.ui.screens.rememberStore
 import com.deeper.hirz.ui.theme.HirzTheme
 
-private data class HirzTab(val route: String, val labelRes: Int, val icon: ImageVector)
+private data class Tab(val route: String, val label: Int, val icon: Int)
 
 private val tabs = listOf(
-    HirzTab("home", R.string.nav_home, Icons.Filled.Home),
-    HirzTab("apps", R.string.nav_apps, Icons.Filled.Lock),
-    HirzTab("automation", R.string.nav_automation, Icons.Filled.Place),
-    HirzTab("settings", R.string.nav_settings, Icons.Filled.Settings),
+    Tab("home", R.string.nav_home, R.drawable.ic_home),
+    Tab("apps", R.string.nav_apps, R.drawable.ic_apps),
+    Tab("security", R.string.nav_security, R.drawable.ic_shield),
+    Tab("settings", R.string.nav_settings, R.drawable.ic_settings),
 )
 
+/**
+ * Decides what may be seen: first run, the code, or the app. Nothing behind the
+ * code is composed until it has been entered.
+ */
 @Composable
-fun HirzNavHost() {
+fun HirzRoot() {
     val context = LocalContext.current
-    val store = remember { HirzStore.get(context) }
+    val store = rememberStore()
     val navController = rememberNavController()
-    val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = backStackEntry?.destination?.route
-    val startRoute = remember { if (store.hasPin()) "home" else "onboarding" }
-    val showBar = currentRoute in tabs.map { it.route }
+    var onboarding by remember {
+        val step = AppPrefs.onboardingStep(context)
+        mutableStateOf(if (step == null) !store.hasPin() else step != AppPrefs.DONE)
+    }
+
+    Box(Modifier.fillMaxSize().background(HirzTheme.colors.background)) {
+        when {
+            store.hasPin() && !Session.unlocked -> Gate()
+            onboarding -> Box(Modifier.systemBarsPadding()) { OnboardingScreen(onDone = { onboarding = false }) }
+            else -> HirzNavHost(navController)
+        }
+    }
+}
+
+@Composable
+private fun Gate() {
+    Box(Modifier.fillMaxSize().systemBarsPadding()) {
+        VerifyPin(
+            store = rememberStore(),
+            header = { HirzIcon(R.drawable.ic_shield, Tone.ACCENT, 72.dp) },
+            title = stringResource(R.string.gate_title),
+            onVerified = { Session.unlock() },
+        )
+    }
+}
+
+private fun NavHostController.open(route: String) {
+    if (tabs.any { it.route == route }) {
+        navigate(route) {
+            popUpTo(graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    } else {
+        navigate(route) { launchSingleTop = true }
+    }
+}
+
+@Composable
+fun HirzNavHost(navController: NavHostController = rememberNavController()) {
+    val entry by navController.currentBackStackEntryAsState()
+    val route = entry?.destination?.route
     val colors = HirzTheme.colors
+    val open: (String) -> Unit = { navController.open(it) }
+    val back: () -> Unit = { navController.popBackStack() }
 
     Scaffold(
         containerColor = colors.background,
+        contentWindowInsets = WindowInsets.navigationBars,
         bottomBar = {
-            if (showBar) {
-                Box(Modifier.fillMaxWidth().height(88.dp)) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(88.dp)
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(Color.Transparent, colors.background.copy(alpha = 0.96f), colors.background),
-                                ),
+            if (route in tabs.map { it.route }) {
+                NavigationBar(containerColor = colors.surface) {
+                    val density = LocalDensity.current
+                    // Four labels share the width: very large text would break a word in two.
+                    val labelDensity = Density(density.density, density.fontScale.coerceAtMost(1.15f))
+                    tabs.forEach { tab ->
+                        NavigationBarItem(
+                            selected = route == tab.route,
+                            onClick = { open(tab.route) },
+                            icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+                            label = {
+                                CompositionLocalProvider(LocalDensity provides labelDensity) {
+                                    Text(
+                                        stringResource(tab.label),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = colors.accentText,
+                                selectedTextColor = colors.accentText,
+                                indicatorColor = colors.accent.copy(alpha = 0.16f),
+                                unselectedIconColor = colors.textSecondary,
+                                unselectedTextColor = colors.textSecondary,
                             ),
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 16.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                    ) {
-                        tabs.forEach { tab ->
-                            val selected = currentRoute == tab.route
-                            Column(
-                                modifier = Modifier
-                                    .clickable {
-                                        navController.navigate(tab.route) {
-                                            popUpTo(navController.graph.findStartDestination().id) {
-                                                saveState = true
-                                            }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
-                                    }
-                                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Icon(
-                                    imageVector = tab.icon,
-                                    contentDescription = null,
-                                    tint = if (selected) colors.accent else colors.textSecondary,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                                Spacer(Modifier.height(5.dp))
-                                Text(
-                                    text = stringResource(tab.labelRes),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (selected) colors.accent else colors.textSecondary,
-                                )
-                            }
-                        }
+                        )
                     }
                 }
             }
         },
-    ) { innerPadding ->
+    ) { padding ->
         NavHost(
             navController = navController,
-            startDestination = startRoute,
-            modifier = Modifier.padding(innerPadding),
+            startDestination = "home",
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
+            enterTransition = { fadeIn(tween(200)) },
+            exitTransition = { fadeOut(tween(120)) },
         ) {
-            composable("onboarding") {
-                OnboardingScreen(
-                    onDone = {
-                        navController.navigate("permissions") {
-                            popUpTo("onboarding") { inclusive = true }
-                        }
-                    },
-                )
-            }
-            composable("home") {
-                HomeScreen(
-                    protectionOn = SystemAccess.isAccessibilityEnabled(context),
-                    onOpenActivity = { navController.navigate("activity") },
-                    onOpenApps = { navController.navigate("apps") },
-                    onAddApps = { navController.navigate("add-apps") },
-                )
-            }
+            composable("home") { HomeScreen(onNavigate = open) }
             composable("apps") {
-                ProtectedAppsScreen(onAddApps = { navController.navigate("add-apps") })
+                AppsScreen(onOpenApp = { open("app/$it") }, onAddApps = { open("add-apps") })
             }
-            composable("add-apps") {
-                AddAppsScreen(onDone = { navController.popBackStack() })
+            composable("security") { SecurityScreen(onNavigate = open) }
+            composable("settings") { SettingsScreen(onNavigate = open) }
+            composable("app/{pkg}") {
+                AppDetailScreen(it.arguments?.getString("pkg").orEmpty(), onBack = back, onNavigate = open)
             }
-            composable("automation") {
-                AutomationScreen(
-                    onOpenWifiLocation = { navController.navigate("rules") },
-                    onOpenSchedule = { navController.navigate("time") },
+            composable("add-apps") { AddAppsScreen(onBack = back, onDone = back) }
+            composable("wifi") { WifiScreen(onBack = back) }
+            composable("places") { PlacesScreen(onBack = back) }
+            composable("schedules") { SchedulesScreen(onBack = back, onNavigate = open) }
+            composable("schedule/{pkg}/{index}") {
+                ScheduleEditScreen(
+                    packageName = it.arguments?.getString("pkg").orEmpty(),
+                    index = it.arguments?.getString("index")?.toIntOrNull() ?: -1,
+                    onDone = back,
                 )
             }
-            composable("activity") { ActivityScreen() }
-            composable("rules") { RulesScreen() }
-            composable("time") { TimeWindowsScreen() }
-            composable("permissions") {
-                PermissionsScreen(onContinue = { navController.navigate("home") })
-            }
-            composable("notification-privacy") { NotificationPrivacyScreen() }
-            composable("hidden-access") { HiddenAccessScreen() }
-            composable("autolock") { AutoLockScreen() }
-            composable("lockcode") {
-                LockCodeScreen(onDone = { navController.popBackStack() })
-            }
-            composable("settings") {
-                SettingsScreen(
-                    onOpenPermissions = { navController.navigate("permissions") },
-                    onOpenNotificationPrivacy = { navController.navigate("notification-privacy") },
-                    onOpenHiddenAccess = { navController.navigate("hidden-access") },
-                    onOpenAutomation = { navController.navigate("rules") },
-                    onOpenSchedule = { navController.navigate("time") },
-                    onOpenLockCode = { navController.navigate("lockcode") },
-                    onOpenAutoLock = { navController.navigate("autolock") },
-                )
-            }
+            composable("notifications") { NotificationsScreen(onBack = back, onNavigate = open) }
+            composable("hidden") { HiddenAccessScreen(onBack = back) }
+            composable("activity") { ActivityScreen(onBack = back) }
+            composable("lockcode") { LockCodeScreen(onDone = back) }
+            composable("recovery") { RecoveryScreen(onDone = back) }
+            composable("updates") { UpdatesScreen(onBack = back) }
+            composable("about") { AboutScreen(onBack = back) }
         }
     }
 }

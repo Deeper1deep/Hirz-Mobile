@@ -1,290 +1,234 @@
 package com.deeper.hirz.ui.screens
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.drawable.toBitmap
 import com.deeper.hirz.R
-import com.deeper.hirz.data.ActivityEntry
-import com.deeper.hirz.data.HirzStore
-import com.deeper.hirz.data.appIcon
 import com.deeper.hirz.data.appLabel
+import com.deeper.hirz.ui.Access
+import com.deeper.hirz.ui.components.AppIcon
+import com.deeper.hirz.ui.components.HirzBanner
+import com.deeper.hirz.ui.components.HirzButton
 import com.deeper.hirz.ui.components.HirzCard
-import com.deeper.hirz.ui.components.HirzChip
-import com.deeper.hirz.ui.components.HirzEmptyState
-import com.deeper.hirz.ui.components.HirzFab
+import com.deeper.hirz.ui.components.HirzIcon
+import com.deeper.hirz.ui.components.HirzPage
 import com.deeper.hirz.ui.components.HirzRow
-import com.deeper.hirz.ui.components.HirzScreen
-import com.deeper.hirz.ui.components.HirzShieldVisual
-import com.deeper.hirz.ui.components.HirzSpacedRow
-import com.deeper.hirz.ui.components.HirzStatCard
-import com.deeper.hirz.ui.components.HirzStatusLine
-import com.deeper.hirz.ui.formatCount
+import com.deeper.hirz.ui.components.PageGutter
+import com.deeper.hirz.ui.components.SectionTitle
+import com.deeper.hirz.ui.components.StatusBadge
+import com.deeper.hirz.ui.components.Tone
+import com.deeper.hirz.ui.components.rememberOnResume
+import com.deeper.hirz.ui.components.toneColor
+import com.deeper.hirz.ui.formatDay
+import com.deeper.hirz.ui.formatTime
 import com.deeper.hirz.ui.theme.HirzTheme
-import java.text.SimpleDateFormat
 import java.util.Calendar
-import java.util.Date
-import java.util.Locale
 
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
-    protectionOn: Boolean = true,
-    onOpenActivity: () -> Unit = {},
-    onOpenApps: () -> Unit = {},
-    onAddApps: () -> Unit = {},
+    onNavigate: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
-    val store = remember { HirzStore.get(context) }
-    val state by store.state.collectAsState()
-    val colors = HirzTheme.colors
-
+    val store = rememberStore()
+    val state = store.observe()
+    val access = rememberOnResume { Access.entries.associateWith { it.granted(context) } }
+    val running = access[Access.ACCESSIBILITY] == true
+    val count = state.lockedApps.size
     val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-    val greeting = stringResource(
-        if (hour in 5..16) R.string.home_greeting_morning else R.string.home_greeting_evening,
-    )
-    val dateLine = SimpleDateFormat("EEEE d MMMM", Locale.getDefault()).format(Date())
 
-    val startOfDay = remember {
-        Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
-    }
-    val today = state.activity.filter { it.at >= startOfDay }
-    val unlocksToday = today.count { it.kind == ActivityEntry.Kind.UNLOCKED }
-    val refused = today.count { it.kind == ActivityEntry.Kind.REFUSED }
-    val hidden = today.count { it.kind == ActivityEntry.Kind.NOTIFICATION_HIDDEN }
-
-    HirzScreen(modifier) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
+    HirzPage(title = null, modifier = modifier) {
+        Row(
+            Modifier.padding(start = PageGutter, end = PageGutter, top = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Spacer(Modifier.height(24.dp))
-            Column(Modifier.padding(horizontal = 22.dp)) {
-                Text(
-                    text = dateLine,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.textSecondary,
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = greeting,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = colors.textSecondary,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = stringResource(R.string.home_title_new),
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = colors.text,
-                )
-            }
+            Icon(
+                painterResource(R.drawable.ic_hirz_mark),
+                contentDescription = null,
+                tint = androidx.compose.ui.graphics.Color.Unspecified,
+                modifier = Modifier.size(36.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, color = HirzTheme.colors.text)
+        }
+        Column(Modifier.padding(horizontal = PageGutter, vertical = 8.dp)) {
+            Text(
+                stringResource(if (hour in 5..16) R.string.greeting_morning else R.string.greeting_evening),
+                style = MaterialTheme.typography.headlineMedium,
+                color = HirzTheme.colors.text,
+            )
+            Text(formatDay(System.currentTimeMillis()), style = MaterialTheme.typography.bodyMedium, color = HirzTheme.colors.textSecondary)
+        }
 
-            Spacer(Modifier.height(20.dp))
-            HirzCard {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    HirzShieldVisual(size = 96, active = protectionOn)
-                    Spacer(Modifier.height(16.dp))
-                    HirzStatusLine(
-                        text = stringResource(
-                            if (protectionOn) R.string.home_status_on else R.string.home_status_off,
-                        ),
-                        active = protectionOn,
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Text(
-                        text = stringResource(
-                            R.string.home_protected_count,
-                            formatCount(state.lockedApps.size),
-                        ),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = colors.text,
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    HirzFab(
-                        text = stringResource(R.string.home_add_app),
-                        onClick = onAddApps,
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(14.dp))
-            HirzSpacedRow(Modifier.padding(horizontal = 22.dp)) {
-                HirzStatCard(
-                    value = formatCount(unlocksToday),
-                    label = stringResource(R.string.home_unlocks_today),
-                    modifier = Modifier.weight(1f),
-                )
-                HirzStatCard(
-                    value = formatCount(refused),
-                    label = stringResource(R.string.home_stat_refused),
-                    modifier = Modifier.weight(1f),
-                )
-                HirzStatCard(
-                    value = formatCount(hidden),
-                    label = stringResource(R.string.home_stat_hidden),
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            Spacer(Modifier.height(22.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 22.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                HirzChip(
-                    text = stringResource(R.string.privacy_chip_notifications),
-                    positive = state.hideNotificationContent,
-                )
-                HirzChip(
-                    text = stringResource(R.string.privacy_chip_icon),
-                    positive = state.hideIcon,
-                )
-                HirzChip(
-                    text = stringResource(R.string.privacy_chip_auto),
-                    positive = state.trustedWifi.isNotEmpty() || state.places.isNotEmpty(),
-                )
-            }
-
-            if (state.lockedApps.isNotEmpty()) {
-                Spacer(Modifier.height(24.dp))
-                Text(
-                    text = stringResource(R.string.home_quick_access),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.textSecondary,
-                    modifier = Modifier.padding(horizontal = 22.dp),
-                )
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 22.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    state.lockedApps.take(5).forEach { packageName ->
-                        val icon = remember(packageName) {
-                            appIcon(context, packageName)?.toBitmap(96, 96)?.asImageBitmap()
-                        }
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .width(56.dp)
-                                .clickable { onOpenApps() },
-                        ) {
-                            if (icon != null) {
-                                Image(
-                                    bitmap = icon,
-                                    contentDescription = null,
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .clip(RoundedCornerShape(14.dp)),
-                                )
-                            } else {
-                                Box(
-                                    Modifier
-                                        .size(48.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(colors.surfaceHigh),
-                                )
-                            }
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = appLabel(context, packageName).take(8),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.textSecondary,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(24.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 22.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.home_recent),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.textSecondary,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = stringResource(R.string.home_see_all),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = colors.accent,
-                    modifier = Modifier.clickable { onOpenActivity() },
-                )
-            }
-            if (state.activity.isEmpty()) {
-                HirzEmptyState(
-                    title = stringResource(R.string.home_recent_empty_title),
-                    body = stringResource(R.string.home_recent_empty_body),
-                )
-            } else {
-                Spacer(Modifier.height(8.dp))
-                HirzCard {
-                    state.activity.take(3).forEachIndexed { index, entry ->
-                        HirzRow(
-                            title = entryTitle(entry),
-                            subtitle = entry.packageName?.let { appLabel(context, it) },
-                            divider = index != 0,
-                            onClick = onOpenActivity,
+        // The one card that answers "am I protected right now?".
+        val tone = when {
+            !running -> Tone.WARNING
+            count == 0 -> Tone.NEUTRAL
+            else -> Tone.ACCENT
+        }
+        val color = toneColor(tone)
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = PageGutter, vertical = 6.dp).animateContentSize(),
+            shape = RoundedCornerShape(24.dp),
+            color = HirzTheme.colors.surfaceHigh,
+            border = BorderStroke(1.dp, color.copy(alpha = 0.45f)),
+        ) {
+            Column(Modifier.padding(20.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    HirzIcon(if (running) R.drawable.ic_shield else R.drawable.ic_warning, tone, 52.dp)
+                    Spacer(Modifier.width(14.dp))
+                    Column {
+                        Text(
+                            stringResource(
+                                when {
+                                    !running -> R.string.status_off
+                                    count == 0 -> R.string.status_no_apps
+                                    else -> R.string.status_on
+                                },
+                            ),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = color,
+                        )
+                        Text(
+                            pluralStringResource(
+                                if (running) R.plurals.apps_protected else R.plurals.apps_chosen,
+                                count,
+                                count,
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = HirzTheme.colors.textSecondary,
                         )
                     }
                 }
+                if (!running) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(stringResource(R.string.status_off_body), style = MaterialTheme.typography.bodySmall, color = HirzTheme.colors.textSecondary)
+                }
+                Spacer(Modifier.height(16.dp))
+                HirzButton(
+                    stringResource(
+                        when {
+                            !running -> R.string.action_turn_on
+                            count == 0 -> R.string.action_add_apps
+                            else -> R.string.action_manage_apps
+                        },
+                    ),
+                    onClick = { onNavigate(if (!running) "security" else if (count == 0) "add-apps" else "apps") },
+                )
             }
-            Spacer(Modifier.height(120.dp))
+        }
+
+        if (state.hasPinWithoutRecovery()) {
+            HirzBanner(
+                stringResource(R.string.recovery_missing_body),
+                tone = Tone.WARNING,
+                title = stringResource(R.string.recovery_missing_title),
+                action = stringResource(R.string.recovery_create),
+                onAction = { onNavigate("recovery") },
+            )
+        }
+
+        SectionTitle(stringResource(R.string.home_health))
+        HirzCard {
+            listOf(Access.ACCESSIBILITY, Access.NOTIFICATION_ACCESS, Access.BATTERY).forEach { item ->
+                val ok = access[item] == true
+                HirzRow(
+                    title = stringResource(item.title),
+                    icon = item.icon,
+                    tone = if (ok) Tone.SUCCESS else Tone.WARNING,
+                    trailing = {
+                        StatusBadge(
+                            stringResource(if (ok) R.string.state_on else R.string.state_off),
+                            if (ok) Tone.SUCCESS else Tone.WARNING,
+                        )
+                    },
+                    onClick = { onNavigate("security") },
+                )
+            }
+        }
+
+        SectionTitle(stringResource(R.string.home_quick))
+        Column(Modifier.padding(horizontal = PageGutter), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                QuickAction(R.drawable.ic_plus, R.string.action_add_apps, Modifier.weight(1f)) { onNavigate("add-apps") }
+                QuickAction(R.drawable.ic_wifi, R.string.wifi_title, Modifier.weight(1f)) { onNavigate("wifi") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                QuickAction(R.drawable.ic_clock, R.string.schedules_title, Modifier.weight(1f)) { onNavigate("schedules") }
+                QuickAction(R.drawable.ic_bell, R.string.notifications_title, Modifier.weight(1f)) { onNavigate("notifications") }
+            }
+        }
+
+        SectionTitle(
+            stringResource(R.string.home_recent),
+            action = if (state.activity.isEmpty()) null else stringResource(R.string.see_all),
+            onAction = { onNavigate("activity") },
+        )
+        HirzCard {
+            if (state.activity.isEmpty()) {
+                Text(
+                    stringResource(R.string.activity_empty_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = HirzTheme.colors.textSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(20.dp),
+                )
+            } else {
+                state.activity.take(3).forEach { entry ->
+                    val label = remember(entry.packageName) { entry.packageName?.let { appLabel(context, it) } }
+                    HirzRow(
+                        title = stringResource(eventTitle(entry.kind)),
+                        subtitle = listOfNotNull(label, formatTime(context, entry.at)).joinToString(" · "),
+                        leading = entry.packageName?.let { name -> { AppIcon(name, 40.dp) } },
+                        trailing = { Icon(painterResource(eventIcon(entry.kind)), null, tint = toneColor(eventTone(entry.kind)), modifier = Modifier.size(20.dp)) },
+                    )
+                }
+            }
         }
     }
 }
 
+private fun com.deeper.hirz.data.HirzState.hasPinWithoutRecovery() = pinHash != null && recoveryHash == null
+
 @Composable
-private fun entryTitle(entry: ActivityEntry): String = when (entry.kind) {
-    ActivityEntry.Kind.UNLOCKED -> stringResource(R.string.activity_unlocked)
-    ActivityEntry.Kind.REFUSED -> stringResource(R.string.activity_refused)
-    ActivityEntry.Kind.AUTO_LOCK -> stringResource(R.string.activity_autolock)
-    ActivityEntry.Kind.NOTIFICATION_HIDDEN -> stringResource(R.string.activity_hidden)
+private fun QuickAction(@DrawableRes icon: Int, label: Int, modifier: Modifier, onClick: () -> Unit) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(20.dp),
+        color = HirzTheme.colors.surface,
+        border = BorderStroke(1.dp, HirzTheme.colors.divider),
+    ) {
+        Column(Modifier.clickable(role = Role.Button, onClick = onClick).heightIn(min = 96.dp).padding(14.dp)) {
+            HirzIcon(icon, Tone.ACCENT, 36.dp)
+            Spacer(Modifier.height(10.dp))
+            Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = HirzTheme.colors.text)
+        }
+    }
 }
