@@ -319,7 +319,9 @@ class HirzStore private constructor(context: Context) {
     /** False if it could not be saved, or is too close to the guest or duress code. */
     fun setPin(pin: String): Boolean {
         if (collides(pin)) return false
-        val hash = encodeCode(pin)
+        // Guest and duress share the real code's salt, so it is kept while either exists.
+        val shared = current.guestPinHash != null || current.duressHash != null
+        val hash = if (shared) encodeCode(pin) else encode(pin)
         val saved = update { it.copy(pinHash = hash) }
         if (saved) clearFailures()
         return saved
@@ -385,7 +387,8 @@ class HirzStore private constructor(context: Context) {
         // Saying "choose another" here would show on the lock screen that other codes exist,
         // so a clash removes them instead.
         val clash = collides(pin)
-        val hash = encodeCode(pin)
+        val shared = !clash && (current.guestPinHash != null || current.duressHash != null)
+        val hash = if (shared) encodeCode(pin) else encode(pin)
         val saved = update {
             it.copy(
                 pinHash = hash,

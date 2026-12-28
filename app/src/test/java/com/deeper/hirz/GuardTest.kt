@@ -191,13 +191,22 @@ class GuardTest {
             assertTrue(store.current.duressActive)
             assertFalse(LockGuard.isUnlocked(bank))
             assertEquals(0, store.failedAttempts())
-            // Saved, so a restart does not lift it, and nothing was removed.
-            assertTrue(HirzStore.newInstance(context).current.duressActive)
+            // Nothing was removed.
             assertEquals(before.lockedApps, store.current.lockedApps)
             type(real)
             scenario.onActivity { assertTrue(it.isFinishing) }
         }
         assertFalse(store.current.duressActive)
+    }
+
+    @Test
+    fun duressIsSavedSoARestartDoesNotLiftIt() {
+        // Separate instances on this test's own storage: the shared one may belong to an earlier test.
+        val writer = HirzStore.newInstance(context)
+        writer.setDuressActive(true)
+        assertTrue(HirzStore.newInstance(context).current.duressActive)
+        writer.reset()
+        assertFalse(HirzStore.newInstance(context).current.duressActive)
     }
 
     @Test
