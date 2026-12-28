@@ -29,7 +29,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadow.api.Shadow
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowBiometricManager
 
@@ -221,7 +221,7 @@ class DecoyTest {
     @Test
     fun theFingerprintKeyStaysButOpensNothingWhileSwitchedOff() {
         val manager = context.getSystemService(BiometricManager::class.java)
-        (shadowOf(manager) as ShadowBiometricManager).setCanAuthenticate(true)
+        Shadow.extract<ShadowBiometricManager>(manager).setCanAuthenticate(true)
         lockScreen().use { scenario ->
             doubleTapTopLeft()
             compose.onNodeWithTag("key-biometric").performClick()
