@@ -123,26 +123,26 @@ class LockActivity : FragmentActivity() {
                     val settings by store.state.collectAsState()
                     if (settings.blackScreen && failures >= settings.blackScreenAfter) {
                         BlackScreen()
-                        return@key
-                    }
-                    var revealed by remember { mutableStateOf(!store.current.deadMode) }
-                    Box(Modifier.fillMaxSize().background(HirzTheme.colors.background).systemBarsPadding()) {
-                        if (revealed) {
-                            LockContent(
-                                store,
-                                targetPackage,
-                                onUnlocked = ::unlock,
-                                onWrong = ::wrongCode,
-                                onGuest = ::guestUnlock,
-                                faceDown = { faceDown.isDown },
-                            )
-                            val state by store.state.collectAsState()
-                            if (state.decoyEnabled) {
-                                // Physically top left in both languages: it is empty in this layout.
-                                SecretCorner(store, Modifier.align(AbsoluteAlignment.TopLeft))
+                    } else {
+                        var revealed by remember { mutableStateOf(!store.current.deadMode) }
+                        Box(Modifier.fillMaxSize().background(HirzTheme.colors.background).systemBarsPadding()) {
+                            if (revealed) {
+                                LockContent(
+                                    store,
+                                    targetPackage,
+                                    onUnlocked = ::unlock,
+                                    onWrong = ::wrongCode,
+                                    onGuest = ::guestUnlock,
+                                    faceDown = { faceDown.isDown },
+                                )
+                                val state by store.state.collectAsState()
+                                if (state.decoyEnabled) {
+                                    // Physically top left in both languages: it is empty in this layout.
+                                    SecretCorner(store, Modifier.align(AbsoluteAlignment.TopLeft))
+                                }
+                            } else {
+                                DeadScreen(onClose = ::leave, onReveal = { revealed = true })
                             }
-                        } else {
-                            DeadScreen(onClose = ::leave, onReveal = { revealed = true })
                         }
                     }
                 }

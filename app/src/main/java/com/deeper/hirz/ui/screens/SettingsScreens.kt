@@ -291,7 +291,9 @@ fun LockCodeScreen(modifier: Modifier = Modifier, onDone: () -> Unit = {}) {
                 problem = problem,
                 onTyping = { problem = null },
                 onChosen = { pin ->
-                    fun done(saved: Boolean) = if (saved) onDone() else problem = clash
+                    fun done(saved: Boolean) {
+                        if (saved) onDone() else problem = clash
+                    }
                     val state = store.current
                     if (state.guestPinHash == null && state.duressHash == null) {
                         done(store.setPin(pin))
