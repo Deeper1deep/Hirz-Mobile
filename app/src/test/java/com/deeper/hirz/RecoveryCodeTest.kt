@@ -29,14 +29,14 @@ class RecoveryCodeTest {
     @Test
     fun onlyTheHashIsKeptAndTypingStyleDoesNotMatter() {
         assertFalse(store.verifyRecoveryCode("AAAA-AAAA-AAAA"))
-        val code = store.createRecoveryCode()
+        val code = store.createRecoveryCode()!!
         assertFalse(store.current.recoveryHash.orEmpty().contains(code.replace("-", "")))
         assertTrue(store.verifyRecoveryCode(code.lowercase().replace("-", " ")))
     }
 
     @Test
     fun itWorksOnce() {
-        val code = store.createRecoveryCode()
+        val code = store.createRecoveryCode()!!
         store.resetPinAfterRecovery("5678")
         assertNull(store.current.recoveryHash)
         assertFalse(store.verifyRecoveryCode(code))
@@ -45,7 +45,7 @@ class RecoveryCodeTest {
 
     @Test
     fun wrongGuessesShareTheLockout() {
-        val code = store.createRecoveryCode()
+        val code = store.createRecoveryCode()!!
         repeat(5) { store.verifyRecoveryCode("0000-0000-0000") }
         assertTrue(store.lockoutRemainingMs() > 0)
         assertFalse(store.verifyRecoveryCode(code))
