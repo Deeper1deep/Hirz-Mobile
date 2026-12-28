@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.hardware.biometrics.BiometricManager
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -243,6 +245,32 @@ class DecoyTest {
             scenario.onActivity {
                 it.supportFragmentManager.executePendingTransactions()
                 assertFalse(it.supportFragmentManager.fragments.isEmpty())
+            }
+        }
+    }
+
+    private fun SemanticsNode.describe(): String =
+        "$boundsInRoot ${config.toList().map { it.key.name }}" + children.joinToString("", "(", ")") { it.describe() }
+
+    private fun lockScreenNodes(enabled: Boolean): String {
+        store.setDecoyEnabled(enabled)
+        return lockScreen().use {
+            compose.waitForIdle()
+            compose.onRoot(useUnmergedTree = true).fetchSemanticsNode().describe()
+        }
+    }
+
+    @Test
+    fun theLockScreenHasTheSameNodesWithTheFeatureOnOrOff() {
+        assertEquals(lockScreenNodes(false), lockScreenNodes(true))
+    }
+
+    @Test
+    fun theCornerIsClearOfThePad() {
+        lockScreen().use {
+            listOf("key-1", "key-4", "key-7", "key-delete").forEach { tag ->
+                val key = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+                assertFalse(tag, key.overlaps(Rect(0f, 0f, 44f, 44f)))
             }
         }
     }
