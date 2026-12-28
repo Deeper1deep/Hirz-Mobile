@@ -20,6 +20,7 @@ import com.deeper.hirz.data.PinResult
 import com.deeper.hirz.lock.Decoy
 import com.deeper.hirz.lock.LockActivity
 import com.deeper.hirz.lock.LockGuard
+import com.deeper.hirz.ui.AppPrefs
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -137,18 +138,24 @@ class DecoyTest {
 
     @Test
     fun theSettingsAreSavedAndOffByDefault() {
-        store.setDecoyCount(3)
-        store.setDecoyIdleSeconds(300)
+        // Separate instances on this test's own storage: the shared one may belong to an earlier test.
+        val writer = HirzStore.newInstance(context)
+        writer.setDecoyEnabled(true)
+        writer.setDecoyCount(3)
+        writer.setDecoyIdleSeconds(300)
         val reopened = HirzStore.newInstance(context).current
         assertTrue(reopened.decoyEnabled)
         assertEquals(3, reopened.decoyCount)
         assertEquals(300, reopened.decoyIdleSeconds)
-        store.reset()
+        writer.reset()
         val fresh = HirzStore.newInstance(context).current
         assertFalse(fresh.decoyEnabled)
         assertEquals(2, fresh.decoyCount)
         assertEquals(60, fresh.decoyIdleSeconds)
     }
+
+    /** The string in the language the lock screen is using. */
+    private fun shown(id: Int) = AppPrefs.localized(context).getString(id)
 
     private fun lockScreen() = ActivityScenario.launch<LockActivity>(
         Intent(context, LockActivity::class.java).putExtra(LockActivity.EXTRA_PACKAGE, chat),
@@ -169,8 +176,8 @@ class DecoyTest {
         lockScreen().use { scenario ->
             repeat(2) {
                 type("1234")
-                compose.onNodeWithText(context.getString(R.string.lock_wrong_pin)).assertExists()
-                compose.onNodeWithText(context.getString(R.string.decoy_title)).assertDoesNotExist()
+                compose.onNodeWithText(shown(R.string.lock_wrong_pin)).assertExists()
+                compose.onNodeWithText(shown(R.string.decoy_title)).assertDoesNotExist()
                 assertFalse(LockGuard.isUnlocked(chat))
             }
             store.flush()
