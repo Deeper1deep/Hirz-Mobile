@@ -69,6 +69,8 @@ import com.deeper.hirz.ui.formatDay
 import com.deeper.hirz.ui.formatTime
 import com.deeper.hirz.ui.theme.HirzTheme
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 
 private val graceOptions = listOf(15, 30, 60, 120, 300)
 
@@ -84,7 +86,7 @@ private fun languageLabel(mode: LanguageMode) = when (mode) {
     LanguageMode.SYSTEM -> R.string.language_system
 }
 
-private fun graceLabel(context: Context, seconds: Int): String = if (seconds < 60) {
+internal fun graceLabel(context: Context, seconds: Int): String = if (seconds < 60) {
     context.resources.getQuantityString(R.plurals.seconds, seconds, seconds)
 } else {
     context.resources.getQuantityString(R.plurals.minutes, seconds / 60, seconds / 60)
@@ -94,7 +96,7 @@ private fun decoyCountLabel(context: Context, count: Int): String =
     context.resources.getQuantityString(R.plurals.decoy_times, count, count)
 
 @Composable
-private fun <T> ChoiceDialog(
+internal fun <T> ChoiceDialog(
     title: String,
     options: List<T>,
     selected: T,
@@ -184,6 +186,7 @@ fun SettingsScreen(modifier: Modifier = Modifier, onNavigate: (String) -> Unit =
                 subtitle = stringResource(R.string.biometric_body),
                 icon = R.drawable.ic_fingerprint,
             )
+            HirzRow(title = stringResource(R.string.protection_title), icon = R.drawable.ic_shield, onClick = { onNavigate("protection") })
         }
         SectionTitle(stringResource(R.string.security_privacy))
         HirzCard {
@@ -268,6 +271,9 @@ private fun PinHeaderIcon() {
 fun LockCodeScreen(modifier: Modifier = Modifier, onDone: () -> Unit = {}) {
     val store = rememberStore()
     var verified by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val clash = stringResource(R.string.code_clash)
 
     HirzPage(title = null, modifier = modifier, onBack = onDone, scroll = false) {
         if (!verified) {
@@ -280,7 +286,21 @@ fun LockCodeScreen(modifier: Modifier = Modifier, onDone: () -> Unit = {}) {
                 allowRecovery = false,
             )
         } else {
-            NewPinFlow(header = { PinHeaderIcon() }, onChosen = { if (store.setPin(it)) onDone() })
+            NewPinFlow(
+                header = { PinHeaderIcon() },
+                problem = problem,
+                onTyping = { problem = null },
+                onChosen = { pin ->
+                    fun done(saved: Boolean) = if (saved) onDone() else problem = clash
+                    val state = store.current
+                    if (state.guestPinHash == null && state.duressHash == null) {
+                        done(store.setPin(pin))
+                    } else {
+                        // Comparing with the other codes takes a moment: keep it off the screen's thread.
+                        scope.launch { done(withContext(Dispatchers.Default) { store.setPin(pin) }) }
+                    }
+                },
+            )
         }
     }
 }

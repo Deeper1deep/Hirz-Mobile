@@ -44,7 +44,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import com.deeper.hirz.R
+import com.deeper.hirz.data.HirzState
 import com.deeper.hirz.data.HirzStore
+import com.deeper.hirz.lock.Guest
 import com.deeper.hirz.data.PinResult
 import com.deeper.hirz.ui.components.HirzButton
 import com.deeper.hirz.ui.components.PIN_LENGTH
@@ -90,6 +92,7 @@ fun PinLayout(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
     errorCount: Int = 0,
+    length: Int = PIN_LENGTH,
     enabled: Boolean = true,
     onBiometric: (() -> Unit)? = null,
     footer: @Composable () -> Unit = {},
@@ -127,7 +130,7 @@ fun PinLayout(
                     modifier = Modifier.padding(horizontal = 32.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 )
                 Spacer(Modifier.height(if (compact) 16.dp else 28.dp))
-                PinDots(entered, error, Modifier.offset { IntOffset(shake.value.roundToInt(), 0) })
+                PinDots(entered, error, Modifier.offset { IntOffset(shake.value.roundToInt(), 0) }, length)
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.height(16.dp))
@@ -154,6 +157,11 @@ fun NewPinFlow(
     header: @Composable () -> Unit,
     onChosen: (String) -> Unit,
     modifier: Modifier = Modifier,
+    length: Int = PIN_LENGTH,
+    title: String? = null,
+    /** Why the last choice was turned down, shown until the next digit. */
+    problem: String? = null,
+    onTyping: () -> Unit = {},
 ) {
     var first by remember { mutableStateOf<String?>(null) }
     var entered by remember { mutableStateOf("") }
@@ -166,8 +174,8 @@ fun NewPinFlow(
     }
     PinLayout(
         header = header,
-        title = stringResource(if (first == null) R.string.pin_setup_title else R.string.pin_confirm_title),
-        message = stringResource(
+        title = if (first == null) title ?: stringResource(R.string.pin_setup_title) else stringResource(R.string.pin_confirm_title),
+        message = problem ?: stringResource(
             when {
                 mismatch -> R.string.pin_mismatch
                 first == null -> R.string.pin_setup_body
@@ -175,17 +183,22 @@ fun NewPinFlow(
             },
         ),
         entered = entered.length,
-        error = mismatch,
+        length = length,
+        error = mismatch || problem != null,
         errorCount = mismatches,
         modifier = modifier,
         onDigit = { digit ->
             mismatch = false
-            if (entered.length < PIN_LENGTH) entered += digit
-            if (entered.length == PIN_LENGTH) {
+            onTyping()
+            if (entered.length < length) entered += digit
+            if (entered.length == length) {
                 val chosen = first
                 when {
                     chosen == null -> first = entered
-                    chosen == entered -> onChosen(entered)
+                    chosen == entered -> {
+                        first = null
+                        onChosen(entered)
+                    }
                     else -> {
                         first = null
                         mismatch = true
@@ -215,7 +228,10 @@ fun VerifyPin(
     onRefused: () -> Unit = {},
     check: (String) -> PinResult = { store.checkPin(it) },
     onInput: () -> Unit = {},
-    fingerprintAllowed: () -> Boolean = { true },
+    // Hirz's own screens take the real code, not a finger, while guest or duress is on.
+    fingerprintAllowed: () -> Boolean = { !store.current.duressActive && !Guest.isActive(store.current) },
+    onGuest: () -> Boolean = { false },
+    onDuress: (String) -> Boolean = { false },
 ) {
     val activity = LocalContext.current as? FragmentActivity
     var entered by remember { mutableStateOf("") }
@@ -223,6 +239,8 @@ fun VerifyPin(
     var wrong by remember { mutableStateOf(false) }
     var lockedFor by remember { mutableLongStateOf(store.lockoutRemainingMs()) }
     var recovering by remember { mutableStateOf(false) }
+    // The last entry, when it was the start of the duress code.
+    var started by remember { mutableStateOf<String?>(null) }
 
     // Counts the lockout down on screen and re-enables the pad when it ends.
     LaunchedEffect(lockedFor > 0, recovering) {
@@ -254,7 +272,9 @@ fun VerifyPin(
             {
                 onInput()
                 // When not allowed the key stays as it is and does nothing beyond its own tap feedback.
-                if (fingerprintAllowed()) promptBiometric(activity, onVerified)
+                if (fingerprintAllowed()) {
+                    promptBiometric(activity) { if (fingerprintAllowed()) onVerified() }
+                }
             }
         } else {
             null
@@ -265,16 +285,29 @@ fun VerifyPin(
             lockedFor = store.lockoutRemainingMs()
             if (lockedFor == 0L && entered.length < PIN_LENGTH) {
                 entered += digit
-                if (entered.length == PIN_LENGTH) {
-                    val result = check(entered)
+                fun showWrong() {
+                    wrong = true
+                    wrongCount++
+                    lockedFor = store.lockoutRemainingMs()
+                }
+                val prefix = started
+                val rest = HirzState.DURESS_DIGITS - PIN_LENGTH
+                if (prefix != null && entered.length == rest && onDuress(prefix + entered)) {
+                    started = null
                     entered = ""
-                    if (result == PinResult.ACCEPTED) {
-                        onVerified()
-                    } else {
-                        wrong = true
-                        wrongCount++
-                        lockedFor = store.lockoutRemainingMs()
-                        if (result == PinResult.REJECTED) onRefused()
+                    showWrong()
+                } else if (entered.length == PIN_LENGTH) {
+                    val typed = entered
+                    val result = check(typed)
+                    entered = ""
+                    started = typed.takeIf { result == PinResult.DURESS_PREFIX }
+                    when {
+                        result == PinResult.ACCEPTED -> onVerified()
+                        result == PinResult.GUEST && onGuest() -> Unit
+                        else -> {
+                            showWrong()
+                            if (result == PinResult.REJECTED) onRefused()
+                        }
                     }
                 }
             }

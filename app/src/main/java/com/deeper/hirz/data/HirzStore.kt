@@ -72,8 +72,9 @@ data class ActivityEntry(
     enum class Kind { UNLOCKED, REFUSED, AUTO_LOCK, NOTIFICATION_HIDDEN }
 }
 
-/** What the code pad should do with what was typed. [DECOY] looks exactly like [REJECTED]. */
-enum class PinResult { ACCEPTED, REJECTED, DECOY }
+/** What the code pad should do with what was typed. */
+/** [DECOY] and [DURESS_PREFIX] look exactly like [REJECTED] on screen. */
+enum class PinResult { ACCEPTED, REJECTED, DECOY, GUEST, DURESS_PREFIX }
 
 data class HirzState(
     val lockedApps: Set<String> = emptySet(),
@@ -92,6 +93,18 @@ data class HirzState(
     val decoyEnabled: Boolean = false,
     val decoyCount: Int = DEFAULT_DECOY_COUNT,
     val decoyIdleSeconds: Int = DEFAULT_DECOY_IDLE_SECONDS,
+    val guestPinHash: String? = null,
+    val guestApps: Set<String> = emptySet(),
+    val guestIdleSeconds: Int = DEFAULT_GUEST_IDLE_SECONDS,
+    val duressHash: String? = null,
+    /** The first four digits of the duress code, to recognise it starting. */
+    val duressPrefixHash: String? = null,
+    val duressActive: Boolean = false,
+    val duressQuiet: Boolean = false,
+    val blackScreen: Boolean = false,
+    val blackScreenAfter: Int = DEFAULT_BLACK_AFTER,
+    val intruderPhoto: Boolean = false,
+    val faceDownLock: Boolean = false,
     val activity: List<ActivityEntry> = emptyList(),
 ) {
     fun isLocked(packageName: String): Boolean = packageName in lockedApps
@@ -101,6 +114,12 @@ data class HirzState(
         val DECOY_IDLE_SECONDS = listOf(30, 60, 300)
         const val DEFAULT_DECOY_COUNT = 2
         const val DEFAULT_DECOY_IDLE_SECONDS = 60
+        val GUEST_IDLE_SECONDS = listOf(60, 300, 900)
+        const val DEFAULT_GUEST_IDLE_SECONDS = 300
+        val BLACK_AFTER = listOf(2, 3, 5)
+        const val DEFAULT_BLACK_AFTER = 3
+        const val PIN_DIGITS = 4
+        const val DURESS_DIGITS = 6
     }
 }
 
@@ -180,6 +199,17 @@ class HirzStore private constructor(context: Context) {
                     .takeIf { it in HirzState.DECOY_COUNTS } ?: HirzState.DEFAULT_DECOY_COUNT,
                 decoyIdleSeconds = json.optInt("decoyIdleSeconds", HirzState.DEFAULT_DECOY_IDLE_SECONDS)
                     .takeIf { it in HirzState.DECOY_IDLE_SECONDS } ?: HirzState.DEFAULT_DECOY_IDLE_SECONDS,
+                guestPinHash = json.optString("guestHash").takeIf { it.isNotEmpty() },
+                guestApps = json.optJSONArray("guestApps")?.toStringSet() ?: emptySet(),
+                guestIdleSeconds = json.optInt("guestIdle", HirzState.DEFAULT_GUEST_IDLE_SECONDS),
+                duressHash = json.optString("duressHash").takeIf { it.isNotEmpty() },
+                duressPrefixHash = json.optString("duressPrefix").takeIf { it.isNotEmpty() },
+                duressActive = json.optBoolean("duressActive", false),
+                duressQuiet = json.optBoolean("duressQuiet", false),
+                blackScreen = json.optBoolean("blackScreen", false),
+                blackScreenAfter = json.optInt("blackAfter", HirzState.DEFAULT_BLACK_AFTER),
+                intruderPhoto = json.optBoolean("intruderPhoto", false),
+                faceDownLock = json.optBoolean("faceDownLock", false),
                 activity = json.optJSONArray("activity")?.let { array ->
                     (0 until array.length()).map { i ->
                         val item = array.getJSONObject(i)
@@ -235,6 +265,17 @@ class HirzStore private constructor(context: Context) {
             put("decoyEnabled", next.decoyEnabled)
             put("decoyCount", next.decoyCount)
             put("decoyIdleSeconds", next.decoyIdleSeconds)
+            put("guestHash", next.guestPinHash ?: "")
+            put("guestApps", JSONArray(next.guestApps.toList()))
+            put("guestIdle", next.guestIdleSeconds)
+            put("duressHash", next.duressHash ?: "")
+            put("duressPrefix", next.duressPrefixHash ?: "")
+            put("duressActive", next.duressActive)
+            put("duressQuiet", next.duressQuiet)
+            put("blackScreen", next.blackScreen)
+            put("blackAfter", next.blackScreenAfter)
+            put("intruderPhoto", next.intruderPhoto)
+            put("faceDownLock", next.faceDownLock)
             put("activity", JSONArray().apply {
                 next.activity.take(MAX_ACTIVITY).forEach { entry ->
                     put(JSONObject().apply {
@@ -261,6 +302,7 @@ class HirzStore private constructor(context: Context) {
             lockedApps = if (locked) it.lockedApps + packageName else it.lockedApps - packageName,
             // Locking an app again starts with its content hidden.
             notificationExceptions = if (locked) it.notificationExceptions else it.notificationExceptions - packageName,
+            guestApps = if (locked) it.guestApps else it.guestApps - packageName,
         )
     }
 
@@ -274,8 +316,10 @@ class HirzStore private constructor(context: Context) {
         )
     }
 
+    /** False if it could not be saved, or is too close to the guest or duress code. */
     fun setPin(pin: String): Boolean {
-        val hash = encode(pin)
+        if (collides(pin)) return false
+        val hash = encodeCode(pin)
         val saved = update { it.copy(pinHash = hash) }
         if (saved) clearFailures()
         return saved
@@ -291,10 +335,18 @@ class HirzStore private constructor(context: Context) {
      * [verifyOrSetPin] with a third answer. [refuseCorrect] is asked only about a right
      * code, and only outside a lockout; a refusal changes nothing that is stored.
      */
-    fun checkPin(pin: String, refuseCorrect: () -> Boolean = { false }): PinResult {
+    fun checkPin(
+        pin: String,
+        lockScreen: Boolean = false,
+        refuseCorrect: () -> Boolean = { false },
+    ): PinResult {
         if (lockoutRemainingMs() > 0) return PinResult.REJECTED
         val stored = current.pinHash ?: return if (setPin(pin)) PinResult.ACCEPTED else PinResult.REJECTED
-        if (!matches(pin, stored)) {
+        val match = matcher(pin)
+        if (!match(stored)) {
+            // Neither of these clears the failure count, or a guest could use it to keep guessing.
+            if (lockScreen && match(current.guestPinHash)) return PinResult.GUEST
+            if (lockScreen && match(current.duressPrefixHash)) return PinResult.DURESS_PREFIX
             registerFailure()
             return PinResult.REJECTED
         }
@@ -330,11 +382,97 @@ class HirzStore private constructor(context: Context) {
 
     /** Sets the new code and spends the recovery code: each one works once. */
     fun resetPinAfterRecovery(pin: String): Boolean {
-        val hash = encode(pin)
-        val saved = update { it.copy(pinHash = hash, recoveryHash = null) }
+        // Saying "choose another" here would show on the lock screen that other codes exist,
+        // so a clash removes them instead.
+        val clash = collides(pin)
+        val hash = encodeCode(pin)
+        val saved = update {
+            it.copy(
+                pinHash = hash,
+                recoveryHash = null,
+                guestPinHash = if (clash) null else it.guestPinHash,
+                duressHash = if (clash) null else it.duressHash,
+                duressPrefixHash = if (clash) null else it.duressPrefixHash,
+            )
+        }
         if (saved) clearFailures()
         return saved
     }
+
+    /** The code itself and every way of getting it by one slip: a wrong digit or two swapped. */
+    private fun slips(code: String): Set<String> = buildSet {
+        add(code)
+        code.indices.forEach { i ->
+            ('0'..'9').forEach { add(code.substring(0, i) + it + code.substring(i + 1)) }
+        }
+        for (i in 0 until code.length - 1) {
+            val chars = code.toCharArray()
+            chars[i] = code[i + 1]
+            chars[i + 1] = code[i]
+            add(String(chars))
+        }
+    }
+
+    /** Whether a new real code clashes with the guest or duress code. Slow when duress is set. */
+    private fun collides(pin: String): Boolean {
+        if (matcher(pin)(current.guestPinHash)) return true
+        val prefix = current.duressPrefixHash ?: return false
+        return slips(pin).any { matcher(it)(prefix) }
+    }
+
+    /** A four-digit guest code, different from the real one and not a slip away from duress. */
+    fun setGuestPin(pin: String): Boolean {
+        val real = current.pinHash ?: return false
+        if (pin.length != HirzState.PIN_DIGITS || matcher(pin)(real)) return false
+        val prefix = current.duressPrefixHash
+        if (prefix != null && slips(pin).any { matcher(it)(prefix) }) return false
+        val hash = encodeCode(pin)
+        return update { it.copy(guestPinHash = hash) }
+    }
+
+    fun removeGuestPin(): Boolean = update { it.copy(guestPinHash = null) }
+
+    /**
+     * A six-digit duress code. Its first four digits must be at least two slips from the
+     * real and guest codes, so mistyping either of those cannot begin it.
+     */
+    fun setDuressCode(code: String): Boolean {
+        val real = current.pinHash ?: return false
+        if (code.length != HirzState.DURESS_DIGITS) return false
+        val start = code.take(HirzState.PIN_DIGITS)
+        val tooClose = slips(start).any { candidate ->
+            val match = matcher(candidate)
+            match(real) || match(current.guestPinHash)
+        }
+        if (tooClose) return false
+        val whole = encodeCode(code)
+        val prefix = encodeCode(start)
+        return update { it.copy(duressHash = whole, duressPrefixHash = prefix) }
+    }
+
+    fun removeDuressCode(): Boolean =
+        update { it.copy(duressHash = null, duressPrefixHash = null, duressActive = false) }
+
+    fun isDuressCode(code: String): Boolean =
+        lockoutRemainingMs() == 0L && matcher(code)(current.duressHash)
+
+    fun setGuestApp(packageName: String, allowed: Boolean): Boolean = update {
+        it.copy(guestApps = if (allowed) it.guestApps + packageName else it.guestApps - packageName)
+    }
+
+    fun setGuestIdleSeconds(seconds: Int): Boolean = update { it.copy(guestIdleSeconds = seconds) }
+
+    fun setDuressActive(value: Boolean): Boolean = update { it.copy(duressActive = value) }
+
+    fun setDuressQuiet(value: Boolean): Boolean = update { it.copy(duressQuiet = value) }
+
+    fun setBlackScreen(value: Boolean): Boolean = update { it.copy(blackScreen = value) }
+
+    fun setBlackScreenAfter(attempts: Int): Boolean = update { it.copy(blackScreenAfter = attempts) }
+
+    fun setIntruderPhoto(value: Boolean): Boolean = update { it.copy(intruderPhoto = value) }
+
+    fun setFaceDownLock(value: Boolean): Boolean = update { it.copy(faceDownLock = value) }
 
     private fun normaliseRecovery(input: String): String =
         input.mapNotNull { char ->
@@ -346,8 +484,30 @@ class HirzStore private constructor(context: Context) {
             }
         }.joinToString("")
 
-    private fun encode(secret: String): String {
-        val salt = ByteArray(SALT_BYTES).also { SecureRandom().nextBytes(it) }
+    /** The codes typed on the pad share one salt, so a single derivation can be compared with all. */
+    private fun encodeCode(secret: String): String {
+        val salt = current.pinHash?.split('$')?.getOrNull(2)
+            ?.let { runCatching { Base64.decode(it, Base64.NO_WRAP) }.getOrNull() }
+        return if (salt == null) encode(secret) else encode(secret, salt)
+    }
+
+    private fun matcher(secret: String): (String?) -> Boolean {
+        val derived = HashMap<String, String>()
+        return { stored ->
+            val parts = stored?.split('$')
+            parts != null && parts.size == 4 && parts[0] == "pbkdf2" && runCatching {
+                val mine = derived.getOrPut(parts[1] + "$" + parts[2]) {
+                    derive(secret, Base64.decode(parts[2], Base64.NO_WRAP), parts[1].toInt())
+                }
+                MessageDigest.isEqual(mine.toByteArray(), parts[3].toByteArray())
+            }.getOrDefault(false)
+        }
+    }
+
+    private fun encode(
+        secret: String,
+        salt: ByteArray = ByteArray(SALT_BYTES).also { SecureRandom().nextBytes(it) },
+    ): String {
         return "pbkdf2\$" + ITERATIONS + "\$" +
             Base64.encodeToString(salt, Base64.NO_WRAP) + "\$" +
             derive(secret, salt, ITERATIONS)

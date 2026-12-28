@@ -42,15 +42,15 @@ const val PIN_LENGTH = 4
 
 /** Fills left to right in both languages, like the number it stands for. */
 @Composable
-fun PinDots(filled: Int, error: Boolean, modifier: Modifier = Modifier) {
+fun PinDots(filled: Int, error: Boolean, modifier: Modifier = Modifier, length: Int = PIN_LENGTH) {
     val colors = HirzTheme.colors
-    val description = stringResource(R.string.pin_entered, filled, PIN_LENGTH)
+    val description = stringResource(R.string.pin_entered, filled, length)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
             modifier.semantics { contentDescription = description },
             horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            repeat(PIN_LENGTH) { index ->
+            repeat(length) { index ->
                 val on = index < filled
                 val scale by animateFloatAsState(if (on) 1f else 0.8f, label = "dot")
                 val color by animateColorAsState(

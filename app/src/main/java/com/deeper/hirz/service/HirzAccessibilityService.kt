@@ -9,6 +9,7 @@ import android.content.Intent
 import android.view.accessibility.AccessibilityEvent
 import com.deeper.hirz.data.HirzStore
 import com.deeper.hirz.lock.LockActivity
+import com.deeper.hirz.lock.Guest
 import com.deeper.hirz.lock.LockGuard
 import com.deeper.hirz.lock.Trust
 
@@ -28,8 +29,14 @@ class HirzAccessibilityService : AccessibilityService() {
         val store = HirzStore.get(this)
         val state = store.current
         if (!state.isLocked(packageName)) return
+        val guest = Guest.isActive(state)
+        if (guest && packageName in state.guestApps) {
+            Guest.seen()
+            return
+        }
         if (LockGuard.isUnlocked(packageName)) return
-        if (Trust.shouldBypass(this, state, packageName)) return
+        // Trusted places and hours are for the owner, not for a guest or under duress.
+        if (!guest && !state.duressActive && Trust.shouldBypass(this, state, packageName)) return
         if (LockPresence.isShowing(packageName)) return
 
         if (LockPresence.request(packageName)) {

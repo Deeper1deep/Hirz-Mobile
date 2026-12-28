@@ -34,6 +34,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.layout.size
 import android.view.HapticFeedbackConstants
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.graphics.Color
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.deeper.hirz.system.IntruderCamera
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -61,9 +67,16 @@ class LockActivity : FragmentActivity() {
 
     companion object {
         const val EXTRA_PACKAGE = "com.deeper.hirz.extra.PACKAGE"
+        private const val STATE_FAILURES = "failures"
+        private const val STATE_PHOTO = "photo"
     }
 
     private var targetPackage by mutableStateOf("")
+
+    /** Wrong codes on this screen, for the black screen and the one photo. */
+    private var failures by mutableStateOf(0)
+    private var photoTaken = false
+    private val faceDown = FaceDown()
 
     /** The app this lock is currently guarding. Exposed for the test. */
     @androidx.annotation.VisibleForTesting
@@ -85,6 +98,8 @@ class LockActivity : FragmentActivity() {
 
         val store = HirzStore.get(this)
         LockGuard.lockNow(targetPackage)
+        failures = savedInstanceState?.getInt(STATE_FAILURES) ?: 0
+        photoTaken = savedInstanceState?.getBoolean(STATE_PHOTO) ?: false
 
         onBackPressedDispatcher.addCallback(
             this,
@@ -105,10 +120,22 @@ class LockActivity : FragmentActivity() {
             HirzTheme(darkTheme = dark) {
                 // A retarget starts the screen over: no half-typed code carries across.
                 key(targetPackage) {
+                    val settings by store.state.collectAsState()
+                    if (settings.blackScreen && failures >= settings.blackScreenAfter) {
+                        BlackScreen()
+                        return@key
+                    }
                     var revealed by remember { mutableStateOf(!store.current.deadMode) }
                     Box(Modifier.fillMaxSize().background(HirzTheme.colors.background).systemBarsPadding()) {
                         if (revealed) {
-                            LockContent(store, targetPackage, onUnlocked = ::unlock)
+                            LockContent(
+                                store,
+                                targetPackage,
+                                onUnlocked = ::unlock,
+                                onWrong = ::wrongCode,
+                                onGuest = ::guestUnlock,
+                                faceDown = { faceDown.isDown },
+                            )
                             val state by store.state.collectAsState()
                             if (state.decoyEnabled) {
                                 // Physically top left in both languages: it is empty in this layout.
@@ -136,6 +163,44 @@ class LockActivity : FragmentActivity() {
         }
     }
 
+    private fun wrongCode() {
+        failures++
+        if (!photoTaken && HirzStore.get(this).current.intruderPhoto) {
+            photoTaken = true
+            IntruderCamera.capture(this)
+        }
+    }
+
+    /** The guest code opens an app on the guest list and nothing else. */
+    private fun guestUnlock(): Boolean {
+        val store = HirzStore.get(this)
+        if (targetPackage !in store.current.guestApps) return false
+        LockPresence.left()
+        Decoy.restartCount()
+        Guest.start()
+        store.log(ActivityEntry.Kind.UNLOCKED, targetPackage)
+        finish()
+        return true
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (HirzStore.get(this).current.faceDownLock) faceDown.start(this)
+    }
+
+    override fun onStop() {
+        faceDown.stop()
+        // Walking away from the lock screen counts as closing it.
+        if (!isFinishing && !isChangingConfigurations) Guest.end()
+        super.onStop()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(STATE_FAILURES, failures)
+        outState.putBoolean(STATE_PHOTO, photoTaken)
+    }
+
     override fun onDestroy() {
         Decoy.restartCount()
         super.onDestroy()
@@ -155,6 +220,7 @@ class LockActivity : FragmentActivity() {
         LockPresence.left()
         val store = HirzStore.get(this)
         Decoy.clear()
+        ownerUnlocked(this)
         LockGuard.markUnlocked(targetPackage, store.current.autoLockSeconds)
         store.log(ActivityEntry.Kind.UNLOCKED, targetPackage)
         finish()
@@ -168,6 +234,7 @@ class LockActivity : FragmentActivity() {
     private fun leave() {
         LockPresence.left()
         Decoy.restartCount()
+        Guest.end()
         val home = Intent(Intent.ACTION_MAIN)
             .addCategory(Intent.CATEGORY_HOME)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -180,6 +247,9 @@ class LockActivity : FragmentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         val next = intent.getStringExtra(EXTRA_PACKAGE).orEmpty()
+        // A new request means the app was opened again.
+        failures = 0
+        photoTaken = false
         if (next.isEmpty() || next == targetPackage) return
         targetPackage = next
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) LockPresence.shown(next)
@@ -187,7 +257,14 @@ class LockActivity : FragmentActivity() {
 }
 
 @Composable
-fun LockContent(store: HirzStore, packageName: String, onUnlocked: () -> Unit) {
+fun LockContent(
+    store: HirzStore,
+    packageName: String,
+    onUnlocked: () -> Unit,
+    onWrong: () -> Unit = {},
+    onGuest: () -> Boolean = { false },
+    faceDown: () -> Boolean = { false },
+) {
     val context = LocalContext.current
     val label = remember(packageName) { appLabel(context, packageName) }
     VerifyPin(
@@ -196,11 +273,34 @@ fun LockContent(store: HirzStore, packageName: String, onUnlocked: () -> Unit) {
         title = label,
         onVerified = onUnlocked,
         // Queued, so a wrong code is not slower on screen than a decoy refusal.
-        onRefused = { store.logAsync(ActivityEntry.Kind.REFUSED, packageName) },
-        check = { pin -> store.checkPin(pin) { Decoy.refuse(store.current) } },
+        onRefused = {
+            store.logAsync(ActivityEntry.Kind.REFUSED, packageName)
+            onWrong()
+        },
+        check = { pin -> store.checkPin(pin, lockScreen = true) { Decoy.refuse(store.current) } },
+        onGuest = onGuest,
+        onDuress = { code ->
+            store.isDuressCode(code).also { if (it) Duress.start(context) }
+        },
         onInput = { Decoy.input(store.current) },
-        fingerprintAllowed = { Decoy.fingerprintAllowed(store.current) },
+        fingerprintAllowed = {
+            Decoy.fingerprintAllowed(store.current) && !store.current.duressActive && !faceDown()
+        },
     )
+}
+
+/** Plain black, with the system bars away: it reads as an app that has died. Back still leaves. */
+@Composable
+private fun BlackScreen() {
+    val view = LocalView.current
+    DisposableEffect(Unit) {
+        val window = (view.context as? FragmentActivity)?.window
+        val bars = window?.let { WindowCompat.getInsetsController(it, view) }
+        bars?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        bars?.hide(WindowInsetsCompat.Type.systemBars())
+        onDispose { bars?.show(WindowInsetsCompat.Type.systemBars()) }
+    }
+    Box(Modifier.fillMaxSize().background(Color.Black))
 }
 
 /**

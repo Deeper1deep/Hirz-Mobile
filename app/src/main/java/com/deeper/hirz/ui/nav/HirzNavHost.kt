@@ -41,6 +41,11 @@ import com.deeper.hirz.R
 import com.deeper.hirz.ui.AppPrefs
 import com.deeper.hirz.ui.Session
 import com.deeper.hirz.ui.auth.VerifyPin
+import com.deeper.hirz.lock.ownerUnlocked
+import com.deeper.hirz.ui.screens.DuressScreen
+import com.deeper.hirz.ui.screens.GuestScreen
+import com.deeper.hirz.ui.screens.PhotosScreen
+import com.deeper.hirz.ui.screens.ProtectionScreen
 import com.deeper.hirz.ui.components.HirzIcon
 import com.deeper.hirz.ui.components.Tone
 import com.deeper.hirz.ui.screens.AboutScreen
@@ -98,12 +103,16 @@ fun HirzRoot() {
 
 @Composable
 private fun Gate() {
+    val context = LocalContext.current
     Box(Modifier.fillMaxSize().systemBarsPadding()) {
         VerifyPin(
             store = rememberStore(),
             header = { HirzIcon(R.drawable.ic_shield, Tone.ACCENT, 72.dp) },
             title = stringResource(R.string.gate_title),
-            onVerified = { Session.unlock() },
+            onVerified = {
+                ownerUnlocked(context)
+                Session.unlock()
+            },
         )
     }
 }
@@ -197,6 +206,10 @@ fun HirzNavHost(navController: NavHostController = rememberNavController()) {
             composable("activity") { ActivityScreen(onBack = back) }
             composable("lockcode") { LockCodeScreen(onDone = back) }
             composable("recovery") { RecoveryScreen(onDone = back) }
+            composable("protection") { ProtectionScreen(onBack = back, onNavigate = open) }
+            composable("guest") { GuestScreen(onBack = back) }
+            composable("duress") { DuressScreen(onBack = back) }
+            composable("photos") { PhotosScreen(onBack = back) }
             composable("updates") { UpdatesScreen(onBack = back) }
             composable("about") { AboutScreen(onBack = back) }
         }
