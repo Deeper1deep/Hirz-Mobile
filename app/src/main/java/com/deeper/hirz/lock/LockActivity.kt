@@ -1,5 +1,8 @@
 package com.deeper.hirz.lock
 
+import androidx.lifecycle.Lifecycle
+import android.view.WindowManager
+import android.os.Build
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -68,6 +71,7 @@ class LockActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        showOverKeyguard()
         enableEdgeToEdge()
         targetPackage = intent.getStringExtra(EXTRA_PACKAGE).orEmpty()
         if (targetPackage.isEmpty()) {
@@ -110,7 +114,31 @@ class LockActivity : FragmentActivity() {
         }
     }
 
+    private fun showOverKeyguard() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        } else {
+            @Suppress("DEPRECATION")
+            window.addFlags(
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON,
+            )
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (targetPackage.isNotEmpty()) LockPresence.shown(targetPackage)
+    }
+
+    override fun onPause() {
+        LockPresence.left()
+        super.onPause()
+    }
+
     private fun unlock() {
+        LockPresence.left()
         val store = HirzStore.get(this)
         LockGuard.markUnlocked(targetPackage, store.current.autoLockSeconds)
         store.log(ActivityEntry.Kind.UNLOCKED, targetPackage)
@@ -123,6 +151,7 @@ class LockActivity : FragmentActivity() {
      * cannot reveal it.
      */
     private fun leave() {
+        LockPresence.left()
         val home = Intent(Intent.ACTION_MAIN)
             .addCategory(Intent.CATEGORY_HOME)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -137,6 +166,7 @@ class LockActivity : FragmentActivity() {
         val next = intent.getStringExtra(EXTRA_PACKAGE).orEmpty()
         if (next.isEmpty() || next == targetPackage) return
         targetPackage = next
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) LockPresence.shown(next)
     }
 }
 

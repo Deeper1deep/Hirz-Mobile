@@ -299,8 +299,7 @@ private fun RecoveryFlow(
             header = header,
             modifier = modifier,
             onChosen = {
-                store.resetPinAfterRecovery(it)
-                onDone()
+                if (store.resetPinAfterRecovery(it)) onDone()
             },
         )
         return

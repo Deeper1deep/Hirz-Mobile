@@ -1,5 +1,8 @@
 package com.deeper.hirz.lock
 
+import java.util.concurrent.ConcurrentHashMap
+import androidx.annotation.VisibleForTesting
+import android.os.SystemClock
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -14,15 +17,19 @@ import java.util.Calendar
  * open for the configured grace period instead of asking again on every resume.
  */
 object LockGuard {
-    private val unlockedUntil = mutableMapOf<String, Long>()
+    private val unlockedUntil = ConcurrentHashMap<String, Long>()
+
+    /** Time since boot, which changing the date or time cannot move. */
+    @VisibleForTesting
+    internal var clock: () -> Long = SystemClock::elapsedRealtime
 
     fun markUnlocked(packageName: String, graceSeconds: Int) {
-        unlockedUntil[packageName] = System.currentTimeMillis() + graceSeconds * 1000L
+        unlockedUntil[packageName] = clock() + graceSeconds * 1000L
     }
 
     fun isUnlocked(packageName: String): Boolean {
         val until = unlockedUntil[packageName] ?: return false
-        if (until <= System.currentTimeMillis()) {
+        if (until <= clock()) {
             unlockedUntil.remove(packageName)
             return false
         }

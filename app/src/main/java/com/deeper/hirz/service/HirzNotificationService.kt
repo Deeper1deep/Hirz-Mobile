@@ -21,14 +21,25 @@ class HirzNotificationService : NotificationListenerService() {
         val state = store.current
         if (!state.hideNotificationContent) return
         if (!state.isLocked(packageName)) return
+        if (packageName in state.notificationExceptions) return
+        // Ongoing notifications cannot be cancelled by a listener, so they are left alone.
+        if (!sbn.isClearable) return
         if (LockGuard.isUnlocked(packageName)) return
         val label = runCatching {
             val manager = packageManager
             manager.getApplicationLabel(manager.getApplicationInfo(packageName, 0)).toString()
         }.getOrDefault(packageName)
-        runCatching { cancelNotification(sbn.key) }
-        // Put a content-free notice in its place, so nothing is silently lost.
-        HirzNotifier.showHiddenNotice(this, label, packageName)
-        store.log(ActivityEntry.Kind.NOTIFICATION_HIDDEN, packageName)
+        val hidden = replaceThenCancel(
+            post = { HirzNotifier.showHiddenNotice(this, label, packageName) },
+            cancel = { cancelNotification(sbn.key) },
+        )
+        if (hidden) store.logAsync(ActivityEntry.Kind.NOTIFICATION_HIDDEN, packageName)
     }
 }
+
+/**
+ * Cancels the original only after its replacement is up, so nothing is silently lost.
+ * True only when both happened.
+ */
+internal fun replaceThenCancel(post: () -> Boolean, cancel: () -> Unit): Boolean =
+    runCatching(post).getOrDefault(false) && runCatching(cancel).isSuccess

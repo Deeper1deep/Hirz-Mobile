@@ -86,15 +86,18 @@ object HirzNotifier {
     }
 
     /**
-     * Replaces a locked app's notification with one that carries no content:
-     * the app's name and nothing else. The original is cancelled because a
-     * notification listener cannot rewrite another app's notification in place.
+     * Posts a notice that carries no content: the app's name and nothing else.
+     * False when it cannot be shown, so the caller keeps the original.
      */
     @SuppressLint("MissingPermission")
-    fun showHiddenNotice(base: Context, appLabel: String, packageName: String) {
+    fun showHiddenNotice(base: Context, appLabel: String, packageName: String): Boolean = runCatching {
         val context = AppPrefs.localized(base)
-        if (!canNotify(context)) return
         ensureChannels(context)
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val channel = manager.getNotificationChannel(CHANNEL_HIDDEN)
+        if (!canNotify(context) || channel == null || channel.importance == NotificationManager.IMPORTANCE_NONE) {
+            return false
+        }
         val notification = NotificationCompat.Builder(context, CHANNEL_HIDDEN)
             .setSmallIcon(R.drawable.ic_stat_hirz)
             .setContentTitle(appLabel)
@@ -103,9 +106,8 @@ object HirzNotifier {
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setContentIntent(openApp(context))
             .build()
-        runCatching {
-            NotificationManagerCompat.from(context)
-                .notify(HIDDEN_BASE + (packageName.hashCode() and 0xFFF), notification)
-        }
-    }
+        NotificationManagerCompat.from(context)
+            .notify(HIDDEN_BASE + (packageName.hashCode() and 0xFFF), notification)
+        true
+    }.getOrDefault(false)
 }

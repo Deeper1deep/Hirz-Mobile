@@ -1,5 +1,11 @@
 package com.deeper.hirz
 
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.hasSetTextAction
 import android.content.Context
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -67,5 +73,21 @@ class AppGateTest {
         compose.runOnIdle { Session.lock() }
         text(R.string.gate_title).assertExists()
         text(R.string.nav_home).assertDoesNotExist()
+    }
+
+    @Test
+    fun aRecoveryCodeReallyUnlocksAndSetsANewCode() {
+        val store = HirzStore.get(context)
+        val code = store.createRecoveryCode()!!
+        show()
+        text(R.string.lock_forgot).performScrollTo().performClick()
+        compose.onNode(hasSetTextAction()).performTextInput(code)
+        text(R.string.recovery_verify).performScrollTo().performClick()
+        type("5678")
+        type("5678")
+        text(R.string.nav_home).assertExists()
+        assertTrue(store.verifyOrSetPin("5678"))
+        assertFalse(store.verifyOrSetPin("1234"))
+        assertNull(store.current.recoveryHash)
     }
 }

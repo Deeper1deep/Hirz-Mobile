@@ -63,7 +63,7 @@
     <string name="detail_lock_on">يطلب حِرز رمزك قبل فتحه.</string>
     <string name="detail_lock_off">يُفتح دون رمز.</string>
     <string name="detail_notifications">محتوى الإشعارات</string>
-    <string name="detail_notifications_global">إعداد واحد لكل التطبيقات المقفلة</string>
+    <string name="detail_notifications_global">يُضبط لكل تطبيق من خصوصية الإشعارات</string>
     <string name="detail_schedule">الفتح دون رمز</string>
     <string name="detail_no_schedule">لا يوجد جدول لهذا التطبيق</string>
     <string name="detail_conditions">شروط موثوقة لكل التطبيقات</string>
@@ -87,7 +87,6 @@
     <string name="recovery_title">رمز الاسترداد</string>
     <string name="recovery_explain">إذا نسيت رمزك فسيتيح لك هذا الرمز اختيار رمز جديد. يعمل مرة واحدة. احتفظ به بعيدًا عن هذا الهاتف.</string>
     <string name="recovery_once">يظهر الآن فقط. يحتفظ حِرز ببصمة مشفّرة منه لا بالرمز نفسه.</string>
-    <string name="recovery_confirm">كتبته في مكان آمن</string>
     <string name="recovery_saved">تم، حفظته</string>
     <string name="recovery_create">إنشاء رمز استرداد</string>
     <string name="recovery_replace">الرمز الجديد يحل محل القديم الذي يتوقف عن العمل.</string>
@@ -100,6 +99,10 @@
     <string name="recovery_field">رمز الاسترداد</string>
     <string name="recovery_verify">تحقق</string>
     <string name="recovery_wrong">الرمز غير مطابق.</string>
+    <string name="recovery_how">لاستخدامه: في أي شاشة رمز اضغط «نسيت الرمز؟»، واكتبه، ثم اختر رمزًا جديدًا.</string>
+    <string name="recovery_type_back">اكتب رمز الاسترداد للتأكد منه</string>
+    <string name="recovery_type_back_hint">اكتبه من المكان الذي حفظته فيه.</string>
+    <string name="recovery_matches">متطابق. هذا الرمز سيفتح حِرز.</string>
     <string name="dead_title">تعذّر فتح هذا التطبيق</string>
     <string name="dead_body">حدث خطأ ما. حاول لاحقًا.</string>
     <string name="dead_close">إغلاق</string>
@@ -218,7 +221,9 @@
     <string name="notifications_tradeoff_title">المقابل</string>
     <string name="notifications_tradeoff">يحذف حِرز الإشعار الأصلي، فلا يمكنك القراءة أو الرد منه، والإشعار البديل يفتح حِرز.</string>
     <string name="notifications_apps">ينطبق على</string>
-    <string name="notifications_no_exceptions">كل التطبيقات المقفلة. لا توجد استثناءات لكل تطبيق.</string>
+    <string name="notifications_exceptions_hint">فعّل التطبيق ليظهر محتوى إشعاراته.</string>
+    <string name="notifications_app_shown">المحتوى ظاهر</string>
+    <string name="notifications_app_hidden">المحتوى مخفي</string>
     <string name="hidden_title">إخفاء الأيقونة</string>
     <string name="hidden_subtitle">أزل حِرز من قائمة التطبيقات مع إبقاء طريق للعودة.</string>
     <string name="hidden_toggle">إخفاء أيقونة التطبيق</string>
@@ -265,7 +270,7 @@
     <string name="updates_failed">تعذّر الوصول إلى صفحة الإصدارات.</string>
     <string name="updates_current">لم يُعثر على إصدار أحدث.</string>
     <string name="updates_notes">الجديد</string>
-    <string name="updates_checksum">بصمة SHA-256 المنشورة (لا يتحقق منها حِرز)</string>
+    <string name="updates_checksum">بصمة SHA-256 لتقارنها بنفسك (لا يتحقق منها حِرز)</string>
     <string name="updates_handoff">يحمّل المتصفح الملف ويثبّته أندرويد. لا يطّلع حِرز على التنزيل.</string>
     <string name="updates_download">التنزيل من المتصفح</string>
     <string name="updates_check">التحقق من التحديثات</string>

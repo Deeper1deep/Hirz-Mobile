@@ -1,5 +1,11 @@
 package com.deeper.hirz.data
 
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.Executors
+import androidx.annotation.VisibleForTesting
+import android.provider.Settings
+import android.os.SystemClock
+import android.content.SharedPreferences
 import android.content.Context
 import android.util.Base64
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -77,6 +83,8 @@ data class HirzState(
     val trustedWifi: Set<String> = emptySet(),
     val places: List<TrustedPlace> = emptyList(),
     val windows: List<TimeWindow> = emptyList(),
+    /** Locked apps whose notifications are left as they are. */
+    val notificationExceptions: Set<String> = emptySet(),
     val activity: List<ActivityEntry> = emptyList(),
 ) {
     fun isLocked(packageName: String): Boolean = packageName in lockedApps
@@ -88,6 +96,26 @@ data class HirzState(
  * per-install salt, and failed attempts are rate limited.
  */
 class HirzStore private constructor(context: Context) {
+
+    private val appContext = context.applicationContext
+    private val writeLock = Any()
+
+    /** Activity entries are written here, one at a time and in the order they happened. */
+    private val logQueue = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "hirz-activity").apply { isDaemon = true }
+    }
+
+    @VisibleForTesting
+    internal var clock: () -> Long = SystemClock::elapsedRealtime
+
+    /** A number that changes on every restart of the phone, or -1 if it cannot be read. */
+    @VisibleForTesting
+    internal var bootCount: () -> Int = {
+        Settings.Global.getInt(appContext.contentResolver, Settings.Global.BOOT_COUNT, -1)
+    }
+
+    @VisibleForTesting
+    internal var commit: (SharedPreferences.Editor) -> Boolean = { it.commit() }
 
     private val prefs =
         context.applicationContext.getSharedPreferences("hirz.state", Context.MODE_PRIVATE)
@@ -132,6 +160,7 @@ class HirzStore private constructor(context: Context) {
                         )
                     }
                 } ?: emptyList(),
+                notificationExceptions = json.optJSONArray("notifyShown")?.toStringSet() ?: emptySet(),
                 activity = json.optJSONArray("activity")?.let { array ->
                     (0 until array.length()).map { i ->
                         val item = array.getJSONObject(i)
@@ -148,7 +177,11 @@ class HirzStore private constructor(context: Context) {
         }.getOrDefault(HirzState())
     }
 
-    private fun write(next: HirzState) {
+    /** Reads and replaces the state as one step, so two writers cannot undo each other. */
+    private fun update(transform: (HirzState) -> HirzState): Boolean =
+        synchronized(writeLock) { write(transform(current)) }
+
+    private fun write(next: HirzState): Boolean {
         val json = JSONObject().apply {
             put("locked", JSONArray(next.lockedApps.toList()))
             put("pinHash", next.pinHash ?: "")
@@ -179,6 +212,7 @@ class HirzStore private constructor(context: Context) {
                     })
                 }
             })
+            put("notifyShown", JSONArray(next.notificationExceptions.toList()))
             put("activity", JSONArray().apply {
                 next.activity.take(MAX_ACTIVITY).forEach { entry ->
                     put(JSONObject().apply {
@@ -189,19 +223,40 @@ class HirzStore private constructor(context: Context) {
                 }
             })
         }
-        prefs.edit().putString(KEY, json.toString()).commit()
-        _state.value = next
+        val previous = prefs.getString(KEY, null)
+        val saved = runCatching { commit(prefs.edit().putString(KEY, json.toString())) }.getOrDefault(false)
+        if (saved) {
+            _state.value = next
+        } else {
+            // A failed commit can still have changed the in-memory preferences: put the old value back.
+            runCatching { prefs.edit().putString(KEY, previous).commit() }
+        }
+        return saved
     }
 
-    fun setLocked(packageName: String, locked: Boolean) {
-        val next = current.lockedApps.toMutableSet()
-        if (locked) next.add(packageName) else next.remove(packageName)
-        write(current.copy(lockedApps = next))
+    fun setLocked(packageName: String, locked: Boolean): Boolean = update {
+        it.copy(
+            lockedApps = if (locked) it.lockedApps + packageName else it.lockedApps - packageName,
+            // Locking an app again starts with its content hidden.
+            notificationExceptions = if (locked) it.notificationExceptions else it.notificationExceptions - packageName,
+        )
     }
 
-    fun setPin(pin: String) {
-        clearFailures()
-        write(current.copy(pinHash = encode(pin)))
+    fun setNotificationException(packageName: String, showContent: Boolean): Boolean = update {
+        it.copy(
+            notificationExceptions = if (showContent) {
+                it.notificationExceptions + packageName
+            } else {
+                it.notificationExceptions - packageName
+            },
+        )
+    }
+
+    fun setPin(pin: String): Boolean {
+        val hash = encode(pin)
+        val saved = update { it.copy(pinHash = hash) }
+        if (saved) clearFailures()
+        return saved
     }
 
     /**
@@ -210,11 +265,7 @@ class HirzStore private constructor(context: Context) {
      */
     fun verifyOrSetPin(pin: String): Boolean {
         if (lockoutRemainingMs() > 0) return false
-        val stored = current.pinHash
-        if (stored == null) {
-            setPin(pin)
-            return true
-        }
+        val stored = current.pinHash ?: return setPin(pin)
         val ok = matches(pin, stored)
         if (ok) clearFailures() else registerFailure()
         return ok
@@ -223,13 +274,18 @@ class HirzStore private constructor(context: Context) {
     /**
      * Creates a new recovery code, replacing any earlier one. Only its salted
      * hash is kept, so the returned text is the one chance to write it down.
+     * Null when it could not be saved, because an unsaved code would not work.
      */
-    fun createRecoveryCode(): String {
+    fun createRecoveryCode(): String? {
         val random = SecureRandom()
         val code = String(CharArray(RECOVERY_LENGTH) { RECOVERY_ALPHABET[random.nextInt(RECOVERY_ALPHABET.length)] })
-        write(current.copy(recoveryHash = encode(code)))
-        return code.chunked(4).joinToString("-")
+        val hash = encode(code)
+        return if (update { it.copy(recoveryHash = hash) }) code.chunked(4).joinToString("-") else null
     }
+
+    /** Whether two ways of typing a recovery code mean the same code. */
+    fun sameRecoveryCode(typed: String, shown: String): Boolean =
+        normaliseRecovery(typed) == normaliseRecovery(shown)
 
     /** Shares the code pad's rate limit, so it is not a way around the lockout. */
     fun verifyRecoveryCode(input: String): Boolean {
@@ -241,9 +297,11 @@ class HirzStore private constructor(context: Context) {
     }
 
     /** Sets the new code and spends the recovery code: each one works once. */
-    fun resetPinAfterRecovery(pin: String) {
-        clearFailures()
-        write(current.copy(pinHash = encode(pin), recoveryHash = null))
+    fun resetPinAfterRecovery(pin: String): Boolean {
+        val hash = encode(pin)
+        val saved = update { it.copy(pinHash = hash, recoveryHash = null) }
+        if (saved) clearFailures()
+        return saved
     }
 
     private fun normaliseRecovery(input: String): String =
@@ -275,84 +333,135 @@ class HirzStore private constructor(context: Context) {
 
     fun hasPin(): Boolean = current.pinHash != null
 
-    fun lockoutRemainingMs(): Long =
-        (prefs.getLong(KEY_LOCKOUT_UNTIL, 0L) - System.currentTimeMillis()).coerceAtLeast(0L)
+    /**
+     * Counted in time since boot, so changing the date cannot end it early. After a
+     * restart that clock starts over, and the whole lockout is served again.
+     */
+    fun lockoutRemainingMs(): Long = synchronized(writeLock) {
+        migrateWallClockLockout()
+        val duration = prefs.getLong(KEY_LOCKOUT_DURATION, 0L)
+        if (duration <= 0L) return 0L
+        val now = clock()
+        val boot = bootCount()
+        // With no readable boot count, a clock that went backwards still shows a restart.
+        if (boot != prefs.getInt(KEY_LOCKOUT_BOOT, -1) || now < prefs.getLong(KEY_LOCKOUT_START, 0L)) {
+            startLockout(prefs.edit(), duration).commit()
+            return duration
+        }
+        val remaining = (prefs.getLong(KEY_LOCKOUT_DEADLINE, 0L) - now).coerceIn(0L, duration)
+        if (remaining == 0L) prefs.edit().putLong(KEY_LOCKOUT_DURATION, 0L).commit()
+        remaining
+    }
 
     fun failedAttempts(): Int = prefs.getInt(KEY_FAILURES, 0)
 
-    private fun registerFailure(): Long {
+    private fun startLockout(editor: SharedPreferences.Editor, duration: Long): SharedPreferences.Editor {
+        val now = clock()
+        return editor
+            .putLong(KEY_LOCKOUT_DURATION, duration)
+            .putLong(KEY_LOCKOUT_START, now)
+            .putLong(KEY_LOCKOUT_DEADLINE, now + duration)
+            .putInt(KEY_LOCKOUT_BOOT, bootCount())
+    }
+
+    /** Carries over a lockout saved by the earlier version, which used the date and time. */
+    private fun migrateWallClockLockout() {
+        if (!prefs.contains(KEY_LEGACY_UNTIL)) return
+        val left = (prefs.getLong(KEY_LEGACY_UNTIL, 0L) - System.currentTimeMillis()).coerceIn(0L, MAX_LOCKOUT_MS)
+        val editor = prefs.edit().remove(KEY_LEGACY_UNTIL)
+        if (left > 0) startLockout(editor, left)
+        editor.commit()
+    }
+
+    private fun registerFailure(): Long = synchronized(writeLock) {
         val attempts = failedAttempts() + 1
         var lockout = 0L
         if (attempts >= FREE_ATTEMPTS) {
             val step = (attempts - FREE_ATTEMPTS).coerceAtMost(5)
             lockout = (BASE_LOCKOUT_MS shl step).coerceAtMost(MAX_LOCKOUT_MS)
         }
-        prefs.edit()
-            .putInt(KEY_FAILURES, attempts)
-            .putLong(KEY_LOCKOUT_UNTIL, System.currentTimeMillis() + lockout)
-            .commit()
-        return lockout
+        startLockout(prefs.edit().putInt(KEY_FAILURES, attempts), lockout).commit()
+        lockout
     }
 
     fun clearFailures() {
-        prefs.edit().putInt(KEY_FAILURES, 0).putLong(KEY_LOCKOUT_UNTIL, 0L).commit()
+        synchronized(writeLock) {
+            prefs.edit()
+                .putInt(KEY_FAILURES, 0)
+                .putLong(KEY_LOCKOUT_DURATION, 0L)
+                .remove(KEY_LEGACY_UNTIL)
+                .commit()
+        }
     }
 
-    fun setAutoLockSeconds(seconds: Int) = write(current.copy(autoLockSeconds = seconds))
+    fun setAutoLockSeconds(seconds: Int) = update { it.copy(autoLockSeconds = seconds) }
 
-    fun setHideNotificationContent(value: Boolean) =
-        write(current.copy(hideNotificationContent = value))
+    fun setHideNotificationContent(value: Boolean) = update { it.copy(hideNotificationContent = value) }
 
-    fun setHideIcon(value: Boolean) = write(current.copy(hideIcon = value))
+    fun setHideIcon(value: Boolean) = update { it.copy(hideIcon = value) }
 
-    fun setDeadMode(value: Boolean) = write(current.copy(deadMode = value))
+    fun setDeadMode(value: Boolean) = update { it.copy(deadMode = value) }
 
-    fun setUninstallGuard(value: Boolean) = write(current.copy(uninstallGuard = value))
+    fun setUninstallGuard(value: Boolean) = update { it.copy(uninstallGuard = value) }
 
-    fun trustWifi(ssid: String, trusted: Boolean) {
-        val next = current.trustedWifi.toMutableSet()
-        if (trusted) next.add(ssid) else next.remove(ssid)
-        write(current.copy(trustedWifi = next))
+    fun trustWifi(ssid: String, trusted: Boolean) = update {
+        it.copy(trustedWifi = if (trusted) it.trustedWifi + ssid else it.trustedWifi - ssid)
     }
 
-    fun addPlace(place: TrustedPlace) = write(current.copy(places = current.places + place))
+    fun addPlace(place: TrustedPlace) = update { it.copy(places = it.places + place) }
 
-    fun updatePlaceAt(index: Int, place: TrustedPlace) {
-        if (index !in current.places.indices) return
-        write(current.copy(places = current.places.mapIndexed { i, old -> if (i == index) place else old }))
+    fun updatePlaceAt(index: Int, place: TrustedPlace) = update {
+        it.copy(places = it.places.mapIndexed { i, old -> if (i == index) place else old })
     }
 
     /** By position, because two places may share a name. */
-    fun removePlaceAt(index: Int) {
-        if (index !in current.places.indices) return
-        write(current.copy(places = current.places.filterIndexed { i, _ -> i != index }))
+    fun removePlaceAt(index: Int) = update {
+        it.copy(places = it.places.filterIndexed { i, _ -> i != index })
     }
 
     /** Renaming keeps the network trusted under its corrected name. */
-    fun renameWifi(old: String, new: String) =
-        write(current.copy(trustedWifi = current.trustedWifi - old + new))
+    fun renameWifi(old: String, new: String) = update { it.copy(trustedWifi = it.trustedWifi - old + new) }
 
     /** A window replaces any identical one, so repeated taps cannot pile up. */
-    fun addWindow(window: TimeWindow) {
-        write(current.copy(windows = current.windows - window + window))
+    fun addWindow(window: TimeWindow) = update { it.copy(windows = it.windows - window + window) }
+
+    fun removeWindow(window: TimeWindow) = update { state ->
+        state.copy(windows = state.windows.filterNot { it == window })
     }
 
-    fun removeWindow(window: TimeWindow) =
-        write(current.copy(windows = current.windows.filterNot { it == window }))
+    fun clearWindows() = update { it.copy(windows = emptyList()) }
 
-    fun clearWindows() = write(current.copy(windows = emptyList()))
-
+    /** Records an entry and returns once it is written, after any entries already queued. */
     fun log(kind: ActivityEntry.Kind, packageName: String?) {
-        val entry = ActivityEntry(System.currentTimeMillis(), kind, packageName)
-        write(current.copy(activity = (listOf(entry) + current.activity).take(MAX_ACTIVITY)))
+        logAsync(kind, packageName)
+        flush()
     }
 
-    fun clearActivity() = write(current.copy(activity = emptyList()))
+    /** Records an entry without making the caller wait for the disk. */
+    fun logAsync(kind: ActivityEntry.Kind, packageName: String?) {
+        val entry = ActivityEntry(System.currentTimeMillis(), kind, packageName)
+        logQueue.execute {
+            runCatching { update { it.copy(activity = (listOf(entry) + it.activity).take(MAX_ACTIVITY)) } }
+        }
+    }
+
+    /** Waits for queued entries to reach storage. */
+    fun flush() {
+        runCatching { logQueue.submit {}.get(2, TimeUnit.SECONDS) }
+    }
+
+    fun clearActivity(): Boolean {
+        flush()
+        return update { it.copy(activity = emptyList()) }
+    }
 
     /** Wipes everything Hirz knows. */
     fun reset() {
-        prefs.edit().clear().commit()
-        _state.value = HirzState()
+        flush()
+        synchronized(writeLock) {
+            prefs.edit().clear().commit()
+            _state.value = HirzState()
+        }
     }
 
     private fun derive(pin: String, salt: ByteArray, iterations: Int): String {
@@ -368,7 +477,11 @@ class HirzStore private constructor(context: Context) {
     companion object {
         private const val KEY = "state"
         private const val KEY_FAILURES = "failures"
-        private const val KEY_LOCKOUT_UNTIL = "lockoutUntil"
+        private const val KEY_LEGACY_UNTIL = "lockoutUntil"
+        private const val KEY_LOCKOUT_DURATION = "lockoutDuration"
+        private const val KEY_LOCKOUT_START = "lockoutStart"
+        private const val KEY_LOCKOUT_DEADLINE = "lockoutDeadline"
+        private const val KEY_LOCKOUT_BOOT = "lockoutBoot"
         private const val MAX_ACTIVITY = 200
         private const val SALT_BYTES = 16
         private const val RECOVERY_LENGTH = 12

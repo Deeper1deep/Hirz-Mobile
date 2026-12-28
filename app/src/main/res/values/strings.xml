@@ -63,7 +63,7 @@
     <string name="detail_lock_on">Hirz asks for your code before it opens.</string>
     <string name="detail_lock_off">Opens without a code.</string>
     <string name="detail_notifications">Notification content</string>
-    <string name="detail_notifications_global">One setting for all locked apps</string>
+    <string name="detail_notifications_global">Set for each app in notification privacy</string>
     <string name="detail_schedule">Open without a code</string>
     <string name="detail_no_schedule">No schedule for this app</string>
     <string name="detail_conditions">Trusted conditions for all apps</string>
@@ -87,7 +87,6 @@
     <string name="recovery_title">Recovery code</string>
     <string name="recovery_explain">If you forget your code, this one lets you choose a new one. It works once. Keep it away from this phone.</string>
     <string name="recovery_once">Shown only now. Hirz stores a fingerprint of it, not the code.</string>
-    <string name="recovery_confirm">I wrote it down somewhere safe</string>
     <string name="recovery_saved">Done, I saved it</string>
     <string name="recovery_create">Create a recovery code</string>
     <string name="recovery_replace">A new code replaces the old one, which stops working.</string>
@@ -100,6 +99,10 @@
     <string name="recovery_field">Recovery code</string>
     <string name="recovery_verify">Verify</string>
     <string name="recovery_wrong">That code does not match.</string>
+    <string name="recovery_how">To use it: on any code screen, tap “Forgot the code?”, type it, then choose a new code.</string>
+    <string name="recovery_type_back">Type the recovery code to check it</string>
+    <string name="recovery_type_back_hint">Type it from where you saved it.</string>
+    <string name="recovery_matches">It matches. This code will unlock Hirz.</string>
     <string name="dead_title">This app could not open</string>
     <string name="dead_body">Something went wrong. Try again later.</string>
     <string name="dead_close">Close</string>
@@ -218,7 +221,9 @@
     <string name="notifications_tradeoff_title">The trade-off</string>
     <string name="notifications_tradeoff">Hirz removes the original notification. You cannot read or reply from it, and the notice that replaces it opens Hirz.</string>
     <string name="notifications_apps">Applies to</string>
-    <string name="notifications_no_exceptions">All locked apps. Per-app exceptions are not supported.</string>
+    <string name="notifications_exceptions_hint">Switch an app on to let its notifications show their content.</string>
+    <string name="notifications_app_shown">Content is shown</string>
+    <string name="notifications_app_hidden">Content is hidden</string>
     <string name="hidden_title">Hidden icon</string>
     <string name="hidden_subtitle">Remove Hirz from the app list and keep a way back.</string>
     <string name="hidden_toggle">Hide the launcher icon</string>
@@ -267,7 +272,7 @@
     <string name="updates_failed">Could not reach the release page.</string>
     <string name="updates_current">No newer version found.</string>
     <string name="updates_notes">What’s new</string>
-    <string name="updates_checksum">Published SHA-256 (not verified by Hirz)</string>
+    <string name="updates_checksum">SHA-256 to compare yourself (Hirz does not verify it)</string>
     <string name="updates_handoff">Your browser downloads the file and Android installs it. Hirz does not see the download.</string>
     <string name="updates_download">Download in browser</string>
     <string name="updates_check">Check for updates</string>

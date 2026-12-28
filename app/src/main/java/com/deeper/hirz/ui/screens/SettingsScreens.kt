@@ -1,5 +1,10 @@
 package com.deeper.hirz.ui.screens
 
+import com.deeper.hirz.data.HirzStore
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.platform.testTag
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -234,7 +239,7 @@ fun LockCodeScreen(modifier: Modifier = Modifier, onDone: () -> Unit = {}) {
                 allowRecovery = false,
             )
         } else {
-            NewPinFlow(header = { PinHeaderIcon() }, onChosen = { store.setPin(it); onDone() })
+            NewPinFlow(header = { PinHeaderIcon() }, onChosen = { if (store.setPin(it)) onDone() })
         }
     }
 }
@@ -258,6 +263,31 @@ fun RecoveryCodeCard(code: String) {
             )
         }
     }
+}
+
+/**
+ * The code is typed back before Hirz treats it as saved, which proves that what was
+ * written down is what unlocks. [onConfirmed] receives whether the two match.
+ */
+@Composable
+fun RecoveryConfirmField(store: HirzStore, code: String, onConfirmed: (Boolean) -> Unit) {
+    var typed by rememberSaveable(code) { mutableStateOf("") }
+    val matches = store.sameRecoveryCode(typed, code)
+    OutlinedTextField(
+        value = typed,
+        onValueChange = {
+            typed = it.take(20)
+            onConfirmed(store.sameRecoveryCode(typed, code))
+        },
+        label = { Text(stringResource(R.string.recovery_type_back)) },
+        supportingText = {
+            Text(stringResource(if (matches) R.string.recovery_matches else R.string.recovery_type_back_hint))
+        },
+        singleLine = true,
+        textStyle = MaterialTheme.typography.titleLarge.copy(textDirection = TextDirection.Ltr, textAlign = TextAlign.Center),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = PageGutter, vertical = 8.dp).testTag("recovery-type-back"),
+    )
 }
 
 @Composable
@@ -287,8 +317,16 @@ fun RecoveryScreen(modifier: Modifier = Modifier, onDone: () -> Unit = {}) {
             HirzBanner(stringResource(R.string.recovery_explain))
             val shown = code
             if (shown != null) {
+                var confirmed by remember(shown) { mutableStateOf(false) }
                 RecoveryCodeCard(shown)
-                HirzButton(stringResource(R.string.recovery_saved), onDone, Modifier.padding(horizontal = PageGutter, vertical = 8.dp))
+                HirzBanner(stringResource(R.string.recovery_how))
+                RecoveryConfirmField(store, shown) { confirmed = it }
+                HirzButton(
+                    stringResource(R.string.recovery_saved),
+                    onDone,
+                    Modifier.padding(horizontal = PageGutter, vertical = 8.dp),
+                    enabled = confirmed,
+                )
             } else {
                 if (state.recoveryHash != null) HirzBanner(stringResource(R.string.recovery_replace), tone = Tone.WARNING)
                 HirzButton(

@@ -1,5 +1,11 @@
 package com.deeper.hirz.ui.screens
 
+import kotlinx.coroutines.delay
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -52,6 +58,18 @@ fun SchedulesScreen(
     val store = rememberStore()
     val state = store.observe()
 
+    // Redraws the badges as each minute begins, only while the screen is in front.
+    var minute by remember { mutableLongStateOf(0L) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                minute = System.currentTimeMillis() / 60_000
+                delay(60_000 - System.currentTimeMillis() % 60_000 + 50)
+            }
+        }
+    }
+
     HirzPage(
         title = stringResource(R.string.schedules_title),
         subtitle = stringResource(R.string.schedules_subtitle),
@@ -85,7 +103,7 @@ fun SchedulesScreen(
                     )
                     val days = daysSummary(window)
                     val nextDay = stringResource(R.string.schedule_overnight)
-                    val active = window.activeNow()
+                    val active = remember(window, minute) { window.activeNow() }
                     HirzRow(
                         title = range,
                         subtitle = if (overnight) "$days · $nextDay" else days,

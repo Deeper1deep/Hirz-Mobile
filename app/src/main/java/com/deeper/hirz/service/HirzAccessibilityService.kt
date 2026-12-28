@@ -1,5 +1,9 @@
 package com.deeper.hirz.service
 
+import com.deeper.hirz.ui.Session
+import com.deeper.hirz.lock.LockPresence
+import com.deeper.hirz.data.ActivityEntry
+import android.content.pm.PackageManager
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.view.accessibility.AccessibilityEvent
@@ -15,26 +19,22 @@ import com.deeper.hirz.lock.Trust
  */
 class HirzAccessibilityService : AccessibilityService() {
 
-    private var lastPackage: String? = null
-    private var lastAt: Long = 0L
-
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val packageName = event.packageName?.toString() ?: return
         if (packageName == this.packageName) return
+        if (packageName == homePackage) Session.onHomeScreen()
 
         val store = HirzStore.get(this)
         val state = store.current
         if (!state.isLocked(packageName)) return
         if (LockGuard.isUnlocked(packageName)) return
         if (Trust.shouldBypass(this, state, packageName)) return
+        if (LockPresence.isShowing(packageName)) return
 
-        val now = System.currentTimeMillis()
-        if (packageName == lastPackage && now - lastAt < 1200) return
-        lastPackage = packageName
-        lastAt = now
-
-        store.log(com.deeper.hirz.data.ActivityEntry.Kind.AUTO_LOCK, packageName)
+        if (LockPresence.request(packageName)) {
+            store.logAsync(ActivityEntry.Kind.AUTO_LOCK, packageName)
+        }
         startActivity(
             Intent(this, LockActivity::class.java)
                 .putExtra(LockActivity.EXTRA_PACKAGE, packageName)
@@ -42,5 +42,15 @@ class HirzAccessibilityService : AccessibilityService() {
         )
     }
 
+    private val homePackage: String? by lazy {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+    }
+
     override fun onInterrupt() = Unit
+
+    override fun onDestroy() {
+        HirzStore.get(this).flush()
+        super.onDestroy()
+    }
 }

@@ -83,13 +83,17 @@ fun rememberAccessRequest(onResult: () -> Unit = {}): (Access) -> Unit {
                 if (Build.VERSION.SDK_INT >= 33 &&
                     context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
                 ) {
+                    Session.beginSystemTrip()
                     post.launch(Manifest.permission.POST_NOTIFICATIONS)
                 } else {
                     Session.openSystem(context, appDetailsIntent(context))
                 }
-            Access.LOCATION -> location.launch(
-                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
-            )
+            Access.LOCATION -> {
+                Session.beginSystemTrip()
+                location.launch(
+                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                )
+            }
             Access.BATTERY -> Session.openSystem(context, SystemAccess.batterySettings(context))
             Access.ADMIN -> Session.openSystem(context, SystemAccess.deviceAdminIntent(context))
         }

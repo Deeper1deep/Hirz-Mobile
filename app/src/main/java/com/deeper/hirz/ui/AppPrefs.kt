@@ -1,5 +1,6 @@
 package com.deeper.hirz.ui
 
+import android.content.res.Resources
 import android.content.Context
 import android.content.res.Configuration
 import java.util.Locale
@@ -62,7 +63,11 @@ object AppPrefs {
         val locale = when (language(base)) {
             LanguageMode.ARABIC -> Locale.forLanguageTag("ar-EG-u-nu-latn")
             LanguageMode.ENGLISH -> Locale.forLanguageTag("en")
-            LanguageMode.SYSTEM -> return base
+            LanguageMode.SYSTEM -> {
+                // Undo whichever language the app set as the process default earlier.
+                Locale.setDefault(Resources.getSystem().configuration.locales[0])
+                return base
+            }
         }
         Locale.setDefault(locale)
         val config = Configuration(base.resources.configuration)

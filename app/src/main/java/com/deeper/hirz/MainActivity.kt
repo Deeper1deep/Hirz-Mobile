@@ -44,8 +44,13 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        Session.onAppResumed()
+    }
+
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) Session.lock()
+        if (!isChangingConfigurations) Session.onAppStopped()
     }
 }
