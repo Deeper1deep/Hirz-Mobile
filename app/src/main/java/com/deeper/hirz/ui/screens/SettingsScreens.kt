@@ -1,5 +1,6 @@
 package com.deeper.hirz.ui.screens
 
+import com.deeper.hirz.data.HirzState
 import com.deeper.hirz.data.HirzStore
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.platform.testTag
@@ -89,6 +90,9 @@ private fun graceLabel(context: Context, seconds: Int): String = if (seconds < 6
     context.resources.getQuantityString(R.plurals.minutes, seconds / 60, seconds / 60)
 }
 
+private fun decoyCountLabel(context: Context, count: Int): String =
+    context.resources.getQuantityString(R.plurals.decoy_times, count, count)
+
 @Composable
 private fun <T> ChoiceDialog(
     title: String,
@@ -111,7 +115,7 @@ private fun <T> ChoiceDialog(
     )
 }
 
-private enum class Picker { THEME, LANGUAGE, GRACE }
+private enum class Picker { THEME, LANGUAGE, GRACE, DECOY_COUNT, DECOY_IDLE }
 
 @Composable
 fun SettingsScreen(modifier: Modifier = Modifier, onNavigate: (String) -> Unit = {}) {
@@ -148,6 +152,27 @@ fun SettingsScreen(modifier: Modifier = Modifier, onNavigate: (String) -> Unit =
                 tone = if (state.recoveryHash != null) Tone.NEUTRAL else Tone.WARNING,
                 onClick = { onNavigate("recovery") },
             )
+            ToggleRow(
+                stringResource(R.string.decoy_title),
+                state.decoyEnabled,
+                { store.setDecoyEnabled(it) },
+                subtitle = stringResource(R.string.decoy_body),
+                icon = R.drawable.ic_hidden,
+            )
+            if (state.decoyEnabled) {
+                HirzRow(
+                    title = stringResource(R.string.decoy_count_title),
+                    subtitle = decoyCountLabel(context, state.decoyCount),
+                    icon = R.drawable.ic_key,
+                    onClick = { picker = Picker.DECOY_COUNT },
+                )
+                HirzRow(
+                    title = stringResource(R.string.decoy_idle_title),
+                    subtitle = graceLabel(context, state.decoyIdleSeconds),
+                    icon = R.drawable.ic_clock,
+                    onClick = { picker = Picker.DECOY_IDLE },
+                )
+            }
             HirzRow(
                 title = stringResource(R.string.grace_title),
                 subtitle = graceLabel(context, state.autoLockSeconds),
@@ -211,6 +236,22 @@ fun SettingsScreen(modifier: Modifier = Modifier, onNavigate: (String) -> Unit =
             state.autoLockSeconds,
             { graceLabel(context, it) },
             onPick = { store.setAutoLockSeconds(it); picker = null },
+            onDismiss = { picker = null },
+        )
+        Picker.DECOY_COUNT -> ChoiceDialog(
+            stringResource(R.string.decoy_count_title),
+            HirzState.DECOY_COUNTS,
+            state.decoyCount,
+            { decoyCountLabel(context, it) },
+            onPick = { store.setDecoyCount(it); picker = null },
+            onDismiss = { picker = null },
+        )
+        Picker.DECOY_IDLE -> ChoiceDialog(
+            stringResource(R.string.decoy_idle_title),
+            HirzState.DECOY_IDLE_SECONDS,
+            state.decoyIdleSeconds,
+            { graceLabel(context, it) },
+            onPick = { store.setDecoyIdleSeconds(it); picker = null },
             onDismiss = { picker = null },
         )
         null -> Unit

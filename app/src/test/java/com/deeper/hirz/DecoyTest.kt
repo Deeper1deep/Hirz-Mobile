@@ -1,0 +1,242 @@
+package com.deeper.hirz
+
+import android.content.Context
+import android.content.Intent
+import android.hardware.biometrics.BiometricManager
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import com.deeper.hirz.data.ActivityEntry
+import com.deeper.hirz.data.HirzState
+import com.deeper.hirz.data.HirzStore
+import com.deeper.hirz.data.PinResult
+import com.deeper.hirz.lock.Decoy
+import com.deeper.hirz.lock.LockActivity
+import com.deeper.hirz.lock.LockGuard
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowBiometricManager
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class DecoyTest {
+
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val chat = "com.example.chat"
+    private var now = 1_000_000L
+    private val store get() = HirzStore.get(context)
+
+    @Before
+    fun setUp() {
+        store.reset()
+        store.setPin("1234")
+        store.setDeadMode(false)
+        store.setLocked(chat, true)
+        store.setDecoyEnabled(true)
+        LockGuard.lockAll()
+        Decoy.clear()
+        Decoy.clock = { now }
+    }
+
+    @After
+    fun tearDown() {
+        Decoy.clock = android.os.SystemClock::elapsedRealtime
+        Decoy.clear()
+    }
+
+    /** What the lock screen does with a typed code. */
+    private fun enter(pin: String): PinResult {
+        Decoy.input(store.current)
+        return store.checkPin(pin) { Decoy.refuse(store.current) }
+    }
+
+    @Test
+    fun theRightCodeIsRefusedTheConfiguredNumberOfTimesThenAccepted() {
+        for (count in HirzState.DECOY_COUNTS) {
+            store.setDecoyCount(count)
+            repeat(count) { assertEquals(PinResult.DECOY, enter("1234")) }
+            assertEquals(PinResult.ACCEPTED, enter("1234"))
+            Decoy.clear()
+        }
+    }
+
+    @Test
+    fun aWrongCodeDoesNotChangeTheCount() {
+        assertEquals(PinResult.DECOY, enter("1234"))
+        assertEquals(PinResult.REJECTED, enter("0000"))
+        assertEquals(PinResult.DECOY, enter("1234"))
+        assertEquals(PinResult.ACCEPTED, enter("1234"))
+    }
+
+    @Test
+    fun aPauseLongerThanTheIdlePeriodStartsTheCountOver() {
+        enter("1234")
+        now += 60_000
+        assertEquals(PinResult.DECOY, enter("1234"))
+        now += 60_001
+        assertEquals(PinResult.DECOY, enter("1234"))
+        assertEquals(PinResult.DECOY, enter("1234"))
+        assertEquals(PinResult.ACCEPTED, enter("1234"))
+    }
+
+    @Test
+    fun refusalsAreNotFailuresAndLeaveNoTrace() {
+        repeat(4) { enter("0000") }
+        repeat(2) { assertEquals(PinResult.DECOY, enter("1234")) }
+        store.flush()
+        assertEquals(4, store.failedAttempts())
+        assertEquals(0L, store.lockoutRemainingMs())
+        assertTrue(store.current.activity.isEmpty())
+        assertEquals(PinResult.ACCEPTED, enter("1234"))
+        assertEquals(0, store.failedAttempts())
+    }
+
+    @Test
+    fun aLockoutComesBeforeTheDecoy() {
+        store.clock = { now }
+        repeat(5) { enter("0000") }
+        val left = store.lockoutRemainingMs()
+        assertTrue(left > 0)
+        repeat(6) { assertEquals(PinResult.REJECTED, enter("1234")) }
+        assertEquals(left, store.lockoutRemainingMs())
+        assertEquals(5, store.failedAttempts())
+        now += left
+        repeat(2) { assertEquals(PinResult.DECOY, enter("1234")) }
+        assertEquals(PinResult.ACCEPTED, enter("1234"))
+        store.clock = android.os.SystemClock::elapsedRealtime
+    }
+
+    @Test
+    fun turningItOffRestoresNormalBehaviourAtOnce() {
+        enter("1234")
+        Decoy.toggleFingerprint()
+        store.setDecoyEnabled(false)
+        assertFalse(Decoy.fingerprintOff)
+        assertTrue(Decoy.fingerprintAllowed(store.current))
+        assertEquals(PinResult.ACCEPTED, enter("1234"))
+    }
+
+    @Test
+    fun theSettingsAreSavedAndOffByDefault() {
+        store.setDecoyCount(3)
+        store.setDecoyIdleSeconds(300)
+        val reopened = HirzStore.newInstance(context).current
+        assertTrue(reopened.decoyEnabled)
+        assertEquals(3, reopened.decoyCount)
+        assertEquals(300, reopened.decoyIdleSeconds)
+        store.reset()
+        val fresh = HirzStore.newInstance(context).current
+        assertFalse(fresh.decoyEnabled)
+        assertEquals(2, fresh.decoyCount)
+        assertEquals(60, fresh.decoyIdleSeconds)
+    }
+
+    private fun lockScreen() = ActivityScenario.launch<LockActivity>(
+        Intent(context, LockActivity::class.java).putExtra(LockActivity.EXTRA_PACKAGE, chat),
+    )
+
+    private fun type(pin: String) {
+        pin.forEach { compose.onNodeWithTag("key-$it").performClick() }
+        compose.waitForIdle()
+    }
+
+    private fun doubleTapTopLeft() {
+        compose.onRoot().performTouchInput { doubleClick(Offset(10f, 10f)) }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun onTheLockScreenARefusalReadsAsAWrongCode() {
+        lockScreen().use { scenario ->
+            repeat(2) {
+                type("1234")
+                compose.onNodeWithText(context.getString(R.string.lock_wrong_pin)).assertExists()
+                compose.onNodeWithText(context.getString(R.string.decoy_title)).assertDoesNotExist()
+                assertFalse(LockGuard.isUnlocked(chat))
+            }
+            store.flush()
+            assertTrue(store.current.activity.none { it.kind == ActivityEntry.Kind.REFUSED })
+            type("1234")
+            scenario.onActivity { assertTrue(it.isFinishing) }
+        }
+        assertTrue(LockGuard.isUnlocked(chat))
+    }
+
+    @Test
+    fun closingTheLockScreenStartsTheCountOver() {
+        lockScreen().use { scenario ->
+            type("1234")
+            type("1234")
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        }
+        assertEquals(PinResult.DECOY, enter("1234"))
+        assertEquals(PinResult.DECOY, enter("1234"))
+    }
+
+    @Test
+    fun theCornerSwitchesTheFingerprintOffUntilTheNextUnlock() {
+        lockScreen().use {
+            doubleTapTopLeft()
+            assertTrue(Decoy.fingerprintOff)
+            doubleTapTopLeft()
+            assertFalse(Decoy.fingerprintOff)
+            doubleTapTopLeft()
+        }
+        // It outlives the lock screen, and only a successful unlock clears it.
+        assertTrue(Decoy.fingerprintOff)
+        lockScreen().use {
+            repeat(3) { type("1234") }
+        }
+        assertFalse(Decoy.fingerprintOff)
+    }
+
+    @Test
+    fun theCornerDoesNothingWhenTheFeatureIsOff() {
+        store.setDecoyEnabled(false)
+        lockScreen().use {
+            doubleTapTopLeft()
+            assertFalse(Decoy.fingerprintOff)
+        }
+    }
+
+    @Test
+    fun theFingerprintKeyStaysButOpensNothingWhileSwitchedOff() {
+        val manager = context.getSystemService(BiometricManager::class.java)
+        (shadowOf(manager) as ShadowBiometricManager).setCanAuthenticate(true)
+        lockScreen().use { scenario ->
+            doubleTapTopLeft()
+            compose.onNodeWithTag("key-biometric").performClick()
+            compose.waitForIdle()
+            scenario.onActivity {
+                it.supportFragmentManager.executePendingTransactions()
+                assertTrue(it.supportFragmentManager.fragments.isEmpty())
+            }
+            doubleTapTopLeft()
+            compose.onNodeWithTag("key-biometric").performClick()
+            compose.waitForIdle()
+            scenario.onActivity {
+                it.supportFragmentManager.executePendingTransactions()
+                assertFalse(it.supportFragmentManager.fragments.isEmpty())
+            }
+        }
+    }
+}

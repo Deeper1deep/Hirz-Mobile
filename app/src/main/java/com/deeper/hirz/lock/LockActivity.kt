@@ -29,7 +29,11 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.foundation.layout.size
+import android.view.HapticFeedbackConstants
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -105,6 +109,11 @@ class LockActivity : FragmentActivity() {
                     Box(Modifier.fillMaxSize().background(HirzTheme.colors.background).systemBarsPadding()) {
                         if (revealed) {
                             LockContent(store, targetPackage, onUnlocked = ::unlock)
+                            val state by store.state.collectAsState()
+                            if (state.decoyEnabled) {
+                                // Physically top left in both languages: it is empty in this layout.
+                                SecretCorner(store, Modifier.align(AbsoluteAlignment.TopLeft))
+                            }
                         } else {
                             DeadScreen(onClose = ::leave, onReveal = { revealed = true })
                         }
@@ -127,6 +136,11 @@ class LockActivity : FragmentActivity() {
         }
     }
 
+    override fun onDestroy() {
+        Decoy.restartCount()
+        super.onDestroy()
+    }
+
     override fun onResume() {
         super.onResume()
         if (targetPackage.isNotEmpty()) LockPresence.shown(targetPackage)
@@ -140,6 +154,7 @@ class LockActivity : FragmentActivity() {
     private fun unlock() {
         LockPresence.left()
         val store = HirzStore.get(this)
+        Decoy.clear()
         LockGuard.markUnlocked(targetPackage, store.current.autoLockSeconds)
         store.log(ActivityEntry.Kind.UNLOCKED, targetPackage)
         finish()
@@ -152,6 +167,7 @@ class LockActivity : FragmentActivity() {
      */
     private fun leave() {
         LockPresence.left()
+        Decoy.restartCount()
         val home = Intent(Intent.ACTION_MAIN)
             .addCategory(Intent.CATEGORY_HOME)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -179,7 +195,38 @@ fun LockContent(store: HirzStore, packageName: String, onUnlocked: () -> Unit) {
         header = { AppIcon(packageName, 76.dp) },
         title = label,
         onVerified = onUnlocked,
-        onRefused = { store.log(ActivityEntry.Kind.REFUSED, packageName) },
+        // Queued, so a wrong code is not slower on screen than a decoy refusal.
+        onRefused = { store.logAsync(ActivityEntry.Kind.REFUSED, packageName) },
+        check = { pin -> store.checkPin(pin) { Decoy.refuse(store.current) } },
+        onInput = { Decoy.input(store.current) },
+        fingerprintAllowed = { Decoy.fingerprintAllowed(store.current) },
+    )
+}
+
+/**
+ * An unmarked square: a double tap switches the fingerprint off or back on. It draws
+ * nothing and has no semantics, so accessibility services cannot find it.
+ */
+@Composable
+private fun SecretCorner(store: HirzStore, modifier: Modifier) {
+    val view = LocalView.current
+    Box(
+        modifier.size(44.dp).pointerInput(Unit) {
+            detectTapGestures(
+                onDoubleTap = {
+                    Decoy.input(store.current)
+                    Decoy.toggleFingerprint()
+                    // The system skips this when touch feedback is off. No permission is needed.
+                    view.performHapticFeedback(
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                            HapticFeedbackConstants.TEXT_HANDLE_MOVE
+                        } else {
+                            HapticFeedbackConstants.CLOCK_TICK
+                        },
+                    )
+                },
+            )
+        },
     )
 }
 

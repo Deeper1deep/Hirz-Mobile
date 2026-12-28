@@ -259,6 +259,10 @@
     <string name="language_english" translatable="false">English</string>
     <string name="language_system">Follow the system</string>
     <string name="settings_authentication">Authentication</string>
+    <string name="decoy_title">Decoy unlock</string>
+    <string name="decoy_body">The right code is refused at first, then accepted.</string>
+    <string name="decoy_count_title">Times refused</string>
+    <string name="decoy_idle_title">Start over after a pause of</string>
     <string name="grace_title">Lock again after</string>
     <string name="biometric_title">Fingerprint</string>
     <string name="biometric_body">Offered automatically when a fingerprint is set up on this phone.</string>
@@ -300,6 +304,10 @@
     <string name="notif_status_title">Hirz</string>
     <string name="notif_status_text">Locked apps: %1$d. Tap to open.</string>
     <string name="notif_hidden_text">Content hidden while the app is locked</string>
+    <plurals name="decoy_times">
+        <item quantity="one">%1$d time</item>
+        <item quantity="other">%1$d times</item>
+    </plurals>
     <plurals name="apps_protected">
         <item quantity="one">%1$d app protected</item>
         <item quantity="other">%1$d apps protected</item>

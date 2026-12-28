@@ -11,6 +11,7 @@ import android.util.Base64
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import com.deeper.hirz.lock.Decoy
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
@@ -71,6 +72,9 @@ data class ActivityEntry(
     enum class Kind { UNLOCKED, REFUSED, AUTO_LOCK, NOTIFICATION_HIDDEN }
 }
 
+/** What the code pad should do with what was typed. [DECOY] looks exactly like [REJECTED]. */
+enum class PinResult { ACCEPTED, REJECTED, DECOY }
+
 data class HirzState(
     val lockedApps: Set<String> = emptySet(),
     val pinHash: String? = null,
@@ -85,9 +89,19 @@ data class HirzState(
     val windows: List<TimeWindow> = emptyList(),
     /** Locked apps whose notifications are left as they are. */
     val notificationExceptions: Set<String> = emptySet(),
+    val decoyEnabled: Boolean = false,
+    val decoyCount: Int = DEFAULT_DECOY_COUNT,
+    val decoyIdleSeconds: Int = DEFAULT_DECOY_IDLE_SECONDS,
     val activity: List<ActivityEntry> = emptyList(),
 ) {
     fun isLocked(packageName: String): Boolean = packageName in lockedApps
+
+    companion object {
+        val DECOY_COUNTS = listOf(1, 2, 3)
+        val DECOY_IDLE_SECONDS = listOf(30, 60, 300)
+        const val DEFAULT_DECOY_COUNT = 2
+        const val DEFAULT_DECOY_IDLE_SECONDS = 60
+    }
 }
 
 /**
@@ -161,6 +175,11 @@ class HirzStore private constructor(context: Context) {
                     }
                 } ?: emptyList(),
                 notificationExceptions = json.optJSONArray("notifyShown")?.toStringSet() ?: emptySet(),
+                decoyEnabled = json.optBoolean("decoyEnabled", false),
+                decoyCount = json.optInt("decoyCount", HirzState.DEFAULT_DECOY_COUNT)
+                    .takeIf { it in HirzState.DECOY_COUNTS } ?: HirzState.DEFAULT_DECOY_COUNT,
+                decoyIdleSeconds = json.optInt("decoyIdleSeconds", HirzState.DEFAULT_DECOY_IDLE_SECONDS)
+                    .takeIf { it in HirzState.DECOY_IDLE_SECONDS } ?: HirzState.DEFAULT_DECOY_IDLE_SECONDS,
                 activity = json.optJSONArray("activity")?.let { array ->
                     (0 until array.length()).map { i ->
                         val item = array.getJSONObject(i)
@@ -213,6 +232,9 @@ class HirzStore private constructor(context: Context) {
                 }
             })
             put("notifyShown", JSONArray(next.notificationExceptions.toList()))
+            put("decoyEnabled", next.decoyEnabled)
+            put("decoyCount", next.decoyCount)
+            put("decoyIdleSeconds", next.decoyIdleSeconds)
             put("activity", JSONArray().apply {
                 next.activity.take(MAX_ACTIVITY).forEach { entry ->
                     put(JSONObject().apply {
@@ -263,12 +285,22 @@ class HirzStore private constructor(context: Context) {
      * Checks the code, or sets it on a fresh install. Wrong codes are counted
      * and locked out, so four digits cannot simply be guessed.
      */
-    fun verifyOrSetPin(pin: String): Boolean {
-        if (lockoutRemainingMs() > 0) return false
-        val stored = current.pinHash ?: return setPin(pin)
-        val ok = matches(pin, stored)
-        if (ok) clearFailures() else registerFailure()
-        return ok
+    fun verifyOrSetPin(pin: String): Boolean = checkPin(pin) == PinResult.ACCEPTED
+
+    /**
+     * [verifyOrSetPin] with a third answer. [refuseCorrect] is asked only about a right
+     * code, and only outside a lockout; a refusal changes nothing that is stored.
+     */
+    fun checkPin(pin: String, refuseCorrect: () -> Boolean = { false }): PinResult {
+        if (lockoutRemainingMs() > 0) return PinResult.REJECTED
+        val stored = current.pinHash ?: return if (setPin(pin)) PinResult.ACCEPTED else PinResult.REJECTED
+        if (!matches(pin, stored)) {
+            registerFailure()
+            return PinResult.REJECTED
+        }
+        if (refuseCorrect()) return PinResult.DECOY
+        clearFailures()
+        return PinResult.ACCEPTED
     }
 
     /**
@@ -403,6 +435,24 @@ class HirzStore private constructor(context: Context) {
     fun setDeadMode(value: Boolean) = update { it.copy(deadMode = value) }
 
     fun setUninstallGuard(value: Boolean) = update { it.copy(uninstallGuard = value) }
+
+    fun setDecoyEnabled(value: Boolean): Boolean {
+        val saved = update { it.copy(decoyEnabled = value) }
+        if (saved) Decoy.clear()
+        return saved
+    }
+
+    fun setDecoyCount(count: Int): Boolean {
+        require(count in HirzState.DECOY_COUNTS)
+        val saved = update { it.copy(decoyCount = count) }
+        if (saved) Decoy.restartCount()
+        return saved
+    }
+
+    fun setDecoyIdleSeconds(seconds: Int): Boolean {
+        require(seconds in HirzState.DECOY_IDLE_SECONDS)
+        return update { it.copy(decoyIdleSeconds = seconds) }
+    }
 
     fun trustWifi(ssid: String, trusted: Boolean) = update {
         it.copy(trustedWifi = if (trusted) it.trustedWifi + ssid else it.trustedWifi - ssid)

@@ -45,6 +45,7 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import com.deeper.hirz.R
 import com.deeper.hirz.data.HirzStore
+import com.deeper.hirz.data.PinResult
 import com.deeper.hirz.ui.components.HirzButton
 import com.deeper.hirz.ui.components.PIN_LENGTH
 import com.deeper.hirz.ui.components.PinDots
@@ -212,6 +213,9 @@ fun VerifyPin(
     biometric: Boolean = true,
     allowRecovery: Boolean = true,
     onRefused: () -> Unit = {},
+    check: (String) -> PinResult = { store.checkPin(it) },
+    onInput: () -> Unit = {},
+    fingerprintAllowed: () -> Boolean = { true },
 ) {
     val activity = LocalContext.current as? FragmentActivity
     var entered by remember { mutableStateOf("") }
@@ -247,30 +251,38 @@ fun VerifyPin(
         enabled = lockedFor == 0L,
         modifier = modifier,
         onBiometric = if (biometric && activity != null && biometricAvailable(activity)) {
-            { promptBiometric(activity, onVerified) }
+            {
+                onInput()
+                // When not allowed the key stays as it is and does nothing beyond its own tap feedback.
+                if (fingerprintAllowed()) promptBiometric(activity, onVerified)
+            }
         } else {
             null
         },
         onDigit = { digit ->
+            onInput()
             wrong = false
             lockedFor = store.lockoutRemainingMs()
             if (lockedFor == 0L && entered.length < PIN_LENGTH) {
                 entered += digit
                 if (entered.length == PIN_LENGTH) {
-                    val ok = store.verifyOrSetPin(entered)
+                    val result = check(entered)
                     entered = ""
-                    if (ok) {
+                    if (result == PinResult.ACCEPTED) {
                         onVerified()
                     } else {
                         wrong = true
                         wrongCount++
                         lockedFor = store.lockoutRemainingMs()
-                        onRefused()
+                        if (result == PinResult.REJECTED) onRefused()
                     }
                 }
             }
         },
-        onDelete = { entered = entered.dropLast(1) },
+        onDelete = {
+            onInput()
+            entered = entered.dropLast(1)
+        },
         footer = {
             if (allowRecovery && store.current.recoveryHash != null) {
                 TextButton(onClick = { recovering = true }, modifier = Modifier.padding(top = 8.dp)) {
