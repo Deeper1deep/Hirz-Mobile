@@ -23,7 +23,7 @@ import org.robolectric.annotation.Config
  * actually came to the front.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34, 35])
 class LockActivityTest {
 
     @get:Rule

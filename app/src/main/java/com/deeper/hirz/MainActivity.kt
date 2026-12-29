@@ -9,16 +9,17 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.core.view.WindowCompat
-import androidx.fragment.app.FragmentActivity
+import androidx.activity.ComponentActivity
 import com.deeper.hirz.data.HirzStore
 import com.deeper.hirz.lock.Decoy
+import com.deeper.hirz.system.CrashGuard
 import com.deeper.hirz.ui.AppPrefs
 import com.deeper.hirz.ui.Session
 import com.deeper.hirz.ui.ThemeMode
 import com.deeper.hirz.ui.nav.HirzRoot
 import com.deeper.hirz.ui.theme.HirzTheme
 
-class MainActivity : FragmentActivity() {
+class MainActivity : ComponentActivity() {
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppPrefs.localized(newBase))
@@ -48,6 +49,8 @@ class MainActivity : FragmentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Opening Hirz is what ends the pause after repeated crashes.
+        CrashGuard.appOpened(this)
         Session.onAppResumed()
     }
 

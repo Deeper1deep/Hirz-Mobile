@@ -26,7 +26,7 @@ import org.robolectric.annotation.Config
 
 /** With a code set, Hirz must ask for it before showing anything. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34, 35])
 class AppGateTest {
 
     @get:Rule
@@ -46,7 +46,10 @@ class AppGateTest {
 
     private fun show() = compose.setContent { HirzTheme { HirzRoot() } }
 
-    private fun type(code: String) = code.forEach { compose.onNodeWithTag("key-$it").performClick() }
+    private fun type(code: String) {
+        code.forEach { compose.onNodeWithTag("key-$it").performClick() }
+        compose.onNodeWithTag("code-done").performClick()
+    }
 
     private fun text(id: Int) = compose.onNodeWithText(context.getString(id))
 

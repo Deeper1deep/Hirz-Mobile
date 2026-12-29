@@ -37,7 +37,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowBiometricManager
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34, 35])
 class DecoyTest {
 
     @get:Rule
@@ -165,6 +165,7 @@ class DecoyTest {
 
     private fun type(pin: String) {
         pin.forEach { compose.onNodeWithTag("key-$it").performClick() }
+        compose.onNodeWithTag("code-done").performClick()
         compose.waitForIdle()
     }
 

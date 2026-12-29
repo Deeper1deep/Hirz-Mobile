@@ -3,6 +3,7 @@ package com.deeper.hirz.lock
 import androidx.lifecycle.Lifecycle
 import android.view.WindowManager
 import android.os.Build
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.deeper.hirz.system.CrashGuard
 import com.deeper.hirz.system.IntruderCamera
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -46,7 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.fragment.app.FragmentActivity
+import androidx.activity.ComponentActivity
 import com.deeper.hirz.R
 import com.deeper.hirz.data.ActivityEntry
 import com.deeper.hirz.data.HirzStore
@@ -63,12 +65,18 @@ import com.deeper.hirz.ui.theme.HirzTheme
  * fingerprint unlocks that app for the grace period and drops back into it.
  * With dead mode on, an intruder only ever sees a plain error.
  */
-class LockActivity : FragmentActivity() {
+class LockActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_PACKAGE = "com.deeper.hirz.extra.PACKAGE"
         private const val STATE_FAILURES = "failures"
         private const val STATE_PHOTO = "photo"
+        /** How long an app stays open after its lock screen failed, so it is not retried at once. */
+        private const val FAIL_OPEN_SECONDS = 60
+
+        /** Lets a test make the screen fail while it is being built. */
+        @androidx.annotation.VisibleForTesting
+        internal var faultForTest: (() -> Unit)? = null
     }
 
     private var targetPackage by mutableStateOf("")
@@ -88,6 +96,30 @@ class LockActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        try {
+            setUp(savedInstanceState)
+        } catch (error: Throwable) {
+            failOpen(error)
+        }
+    }
+
+    /** A lock screen that cannot be built steps aside rather than trapping the owner. */
+    private fun failOpen(error: Throwable) {
+        CrashGuard.handled(this, "lock screen", error)
+        runCatching { CrashGuard.countCrash(this) }
+        val target = intent.getStringExtra(EXTRA_PACKAGE).orEmpty()
+        if (target.isNotEmpty()) LockGuard.markUnlocked(target, FAIL_OPEN_SECONDS)
+        LockPresence.left()
+        finish()
+    }
+
+    private fun setUp(savedInstanceState: Bundle?) {
+        faultForTest?.invoke()
+        // Android can bring this screen back by itself after a crash.
+        if (CrashGuard.isPaused(this)) {
+            finish()
+            return
+        }
         showOverKeyguard()
         enableEdgeToEdge()
         targetPackage = intent.getStringExtra(EXTRA_PACKAGE).orEmpty()
@@ -279,9 +311,7 @@ fun LockContent(
         },
         check = { pin -> store.checkPin(pin, lockScreen = true) { Decoy.refuse(store.current) } },
         onGuest = onGuest,
-        onDuress = { code ->
-            store.isDuressCode(code).also { if (it) Duress.start(context) }
-        },
+        onDuress = { Duress.start(context) },
         onInput = { Decoy.input(store.current) },
         fingerprintAllowed = {
             Decoy.fingerprintAllowed(store.current) && !store.current.duressActive && !faceDown()
@@ -294,7 +324,7 @@ fun LockContent(
 private fun BlackScreen() {
     val view = LocalView.current
     DisposableEffect(Unit) {
-        val window = (view.context as? FragmentActivity)?.window
+        val window = (view.context as? Activity)?.window
         val bars = window?.let { WindowCompat.getInsetsController(it, view) }
         bars?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         bars?.hide(WindowInsetsCompat.Type.systemBars())

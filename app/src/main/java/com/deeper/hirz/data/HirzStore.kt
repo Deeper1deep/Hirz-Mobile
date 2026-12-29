@@ -73,8 +73,8 @@ data class ActivityEntry(
 }
 
 /** What the code pad should do with what was typed. */
-/** [DECOY] and [DURESS_PREFIX] look exactly like [REJECTED] on screen. */
-enum class PinResult { ACCEPTED, REJECTED, DECOY, GUEST, DURESS_PREFIX }
+/** [DECOY] and [DURESS] look exactly like [REJECTED] on screen. */
+enum class PinResult { ACCEPTED, REJECTED, DECOY, GUEST, DURESS }
 
 data class HirzState(
     val lockedApps: Set<String> = emptySet(),
@@ -97,8 +97,8 @@ data class HirzState(
     val guestApps: Set<String> = emptySet(),
     val guestIdleSeconds: Int = DEFAULT_GUEST_IDLE_SECONDS,
     val duressHash: String? = null,
-    /** The first four digits of the duress code, to recognise it starting. */
-    val duressPrefixHash: String? = null,
+    /** The duress code was turned off because the lock code changed; shown in settings only. */
+    val duressDropped: Boolean = false,
     val duressActive: Boolean = false,
     val duressQuiet: Boolean = false,
     val blackScreen: Boolean = false,
@@ -118,8 +118,9 @@ data class HirzState(
         const val DEFAULT_GUEST_IDLE_SECONDS = 300
         val BLACK_AFTER = listOf(2, 3, 5)
         const val DEFAULT_BLACK_AFTER = 3
-        const val PIN_DIGITS = 4
-        const val DURESS_DIGITS = 6
+        /** A code is at least this long. The upper bound only stops runaway input. */
+        const val MIN_CODE = 4
+        const val MAX_CODE = 64
     }
 }
 
@@ -203,7 +204,7 @@ class HirzStore private constructor(context: Context) {
                 guestApps = json.optJSONArray("guestApps")?.toStringSet() ?: emptySet(),
                 guestIdleSeconds = json.optInt("guestIdle", HirzState.DEFAULT_GUEST_IDLE_SECONDS),
                 duressHash = json.optString("duressHash").takeIf { it.isNotEmpty() },
-                duressPrefixHash = json.optString("duressPrefix").takeIf { it.isNotEmpty() },
+                duressDropped = json.optBoolean("duressDropped", false),
                 duressActive = json.optBoolean("duressActive", false),
                 duressQuiet = json.optBoolean("duressQuiet", false),
                 blackScreen = json.optBoolean("blackScreen", false),
@@ -269,7 +270,7 @@ class HirzStore private constructor(context: Context) {
             put("guestApps", JSONArray(next.guestApps.toList()))
             put("guestIdle", next.guestIdleSeconds)
             put("duressHash", next.duressHash ?: "")
-            put("duressPrefix", next.duressPrefixHash ?: "")
+            put("duressDropped", next.duressDropped)
             put("duressActive", next.duressActive)
             put("duressQuiet", next.duressQuiet)
             put("blackScreen", next.blackScreen)
@@ -316,13 +317,21 @@ class HirzStore private constructor(context: Context) {
         )
     }
 
-    /** False if it could not be saved, or is too close to the guest or duress code. */
+    /**
+     * False if it is too short, could not be saved, or is the guest code. A new code turns
+     * the duress code off: only its hash is kept, so the two cannot be compared again.
+     */
     fun setPin(pin: String): Boolean {
-        if (collides(pin)) return false
-        // Guest and duress share the real code's salt, so it is kept while either exists.
-        val shared = current.guestPinHash != null || current.duressHash != null
-        val hash = if (shared) encodeCode(pin) else encode(pin)
-        val saved = update { it.copy(pinHash = hash) }
+        if (pin.length < HirzState.MIN_CODE || matcher(pin)(current.guestPinHash)) return false
+        // The guest code shares the real code's salt, so it is kept while that exists.
+        val hash = if (current.guestPinHash != null) encodeCode(pin) else encode(pin)
+        val saved = update {
+            it.copy(
+                pinHash = hash,
+                duressHash = null,
+                duressDropped = it.duressDropped || it.duressHash != null,
+            )
+        }
         if (saved) clearFailures()
         return saved
     }
@@ -348,7 +357,7 @@ class HirzStore private constructor(context: Context) {
         if (!match(stored)) {
             // Neither of these clears the failure count, or a guest could use it to keep guessing.
             if (lockScreen && match(current.guestPinHash)) return PinResult.GUEST
-            if (lockScreen && match(current.duressPrefixHash)) return PinResult.DURESS_PREFIX
+            if (lockScreen && match(current.duressHash)) return PinResult.DURESS
             registerFailure()
             return PinResult.REJECTED
         }
@@ -384,29 +393,40 @@ class HirzStore private constructor(context: Context) {
 
     /** Sets the new code and spends the recovery code: each one works once. */
     fun resetPinAfterRecovery(pin: String): Boolean {
+        if (pin.length < HirzState.MIN_CODE) return false
         // Saying "choose another" here would show on the lock screen that other codes exist,
         // so a clash removes them instead.
-        val clash = collides(pin)
-        val shared = !clash && (current.guestPinHash != null || current.duressHash != null)
-        val hash = if (shared) encodeCode(pin) else encode(pin)
+        val clash = matcher(pin)(current.guestPinHash)
+        val hash = if (!clash && current.guestPinHash != null) encodeCode(pin) else encode(pin)
         val saved = update {
             it.copy(
                 pinHash = hash,
                 recoveryHash = null,
                 guestPinHash = if (clash) null else it.guestPinHash,
-                duressHash = if (clash) null else it.duressHash,
-                duressPrefixHash = if (clash) null else it.duressPrefixHash,
+                duressHash = null,
+                duressDropped = it.duressDropped || it.duressHash != null,
             )
         }
         if (saved) clearFailures()
         return saved
     }
 
-    /** The code itself and every way of getting it by one slip: a wrong digit or two swapped. */
+    /**
+     * The ways of getting [code] by one slip that are few enough to test against a stored
+     * hash: two keys swapped, one missed, one typed twice, the wrong case, a wrong digit.
+     */
     private fun slips(code: String): Set<String> = buildSet {
         add(code)
-        code.indices.forEach { i ->
-            ('0'..'9').forEach { add(code.substring(0, i) + it + code.substring(i + 1)) }
+        for (i in code.indices) {
+            add(code.removeRange(i, i + 1))
+            add(code.substring(0, i + 1) + code.substring(i))
+            val typed = code[i]
+            if (typed.isDigit()) {
+                ('0'..'9').forEach { add(code.substring(0, i) + it + code.substring(i + 1)) }
+            } else {
+                val other = if (typed.isUpperCase()) typed.lowercaseChar() else typed.uppercaseChar()
+                add(code.substring(0, i) + other + code.substring(i + 1))
+            }
         }
         for (i in 0 until code.length - 1) {
             val chars = code.toCharArray()
@@ -416,19 +436,26 @@ class HirzStore private constructor(context: Context) {
         }
     }
 
-    /** Whether a new real code clashes with the guest or duress code. Slow when duress is set. */
-    private fun collides(pin: String): Boolean {
-        if (matcher(pin)(current.guestPinHash)) return true
-        val prefix = current.duressPrefixHash ?: return false
-        return slips(pin).any { matcher(it)(prefix) }
+    /** Whether [other] is [code] with at most one key wrong, missed, extra or swapped. */
+    private fun oneSlipApart(code: String, other: String): Boolean {
+        if (code == other) return true
+        val shorter = if (code.length <= other.length) code else other
+        val longer = if (code.length <= other.length) other else code
+        if (longer.length - shorter.length > 1) return false
+        var i = 0
+        while (i < shorter.length && shorter[i] == longer[i]) i++
+        if (shorter.length != longer.length) return shorter.substring(i) == longer.substring(i + 1)
+        if (shorter.substring(i + 1) == longer.substring(i + 1)) return true
+        return i + 1 < shorter.length && shorter[i] == longer[i + 1] && shorter[i + 1] == longer[i] &&
+            shorter.substring(i + 2) == longer.substring(i + 2)
     }
 
-    /** A four-digit guest code, different from the real one and not a slip away from duress. */
+    /** A guest code of its own: not the real one, and not one slip from the duress code. */
     fun setGuestPin(pin: String): Boolean {
         val real = current.pinHash ?: return false
-        if (pin.length != HirzState.PIN_DIGITS || matcher(pin)(real)) return false
-        val prefix = current.duressPrefixHash
-        if (prefix != null && slips(pin).any { matcher(it)(prefix) }) return false
+        if (pin.length < HirzState.MIN_CODE || matcher(pin)(real)) return false
+        val duress = current.duressHash
+        if (duress != null && slips(pin).any { matcher(it)(duress) }) return false
         val hash = encodeCode(pin)
         return update { it.copy(guestPinHash = hash) }
     }
@@ -436,28 +463,21 @@ class HirzStore private constructor(context: Context) {
     fun removeGuestPin(): Boolean = update { it.copy(guestPinHash = null) }
 
     /**
-     * A six-digit duress code. Its first four digits must be at least two slips from the
-     * real and guest codes, so mistyping either of those cannot begin it.
+     * The duress code, unrelated to the real one. [realPin] is the real code, asked for
+     * again here: refused if the duress code begins it or is one slip from it, or from the guest code.
      */
-    fun setDuressCode(code: String): Boolean {
+    fun setDuressCode(code: String, realPin: String): Boolean {
         val real = current.pinHash ?: return false
-        if (code.length != HirzState.DURESS_DIGITS) return false
-        val start = code.take(HirzState.PIN_DIGITS)
-        val tooClose = slips(start).any { candidate ->
-            val match = matcher(candidate)
-            match(real) || match(current.guestPinHash)
-        }
-        if (tooClose) return false
-        val whole = encodeCode(code)
-        val prefix = encodeCode(start)
-        return update { it.copy(duressHash = whole, duressPrefixHash = prefix) }
+        if (code.length < HirzState.MIN_CODE || !matcher(realPin)(real)) return false
+        if (realPin.startsWith(code) || oneSlipApart(realPin.lowercase(), code.lowercase())) return false
+        val guest = current.guestPinHash
+        if (guest != null && slips(code).any { matcher(it)(guest) }) return false
+        val hash = encodeCode(code)
+        return update { it.copy(duressHash = hash, duressDropped = false) }
     }
 
     fun removeDuressCode(): Boolean =
-        update { it.copy(duressHash = null, duressPrefixHash = null, duressActive = false) }
-
-    fun isDuressCode(code: String): Boolean =
-        lockoutRemainingMs() == 0L && matcher(code)(current.duressHash)
+        update { it.copy(duressHash = null, duressDropped = false, duressActive = false) }
 
     fun setGuestApp(packageName: String, allowed: Boolean): Boolean = update {
         it.copy(guestApps = if (allowed) it.guestApps + packageName else it.guestApps - packageName)

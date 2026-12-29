@@ -14,7 +14,7 @@ import org.robolectric.annotation.Config
 
 /** The recovery code can replace the lock code, so it has to be as strict. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34, 35])
 class RecoveryCodeTest {
 
     private lateinit var store: HirzStore

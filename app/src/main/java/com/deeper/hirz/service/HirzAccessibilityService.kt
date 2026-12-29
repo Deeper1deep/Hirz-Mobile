@@ -12,6 +12,7 @@ import com.deeper.hirz.lock.LockActivity
 import com.deeper.hirz.lock.Guest
 import com.deeper.hirz.lock.LockGuard
 import com.deeper.hirz.lock.Trust
+import com.deeper.hirz.system.CrashGuard
 
 /**
  * Watches which app came to the front. If it is locked, Hirz draws its own lock
@@ -21,6 +22,10 @@ import com.deeper.hirz.lock.Trust
 class HirzAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        CrashGuard.run(this, "window event") { handle(event) }
+    }
+
+    private fun handle(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val packageName = event.packageName?.toString() ?: return
         if (packageName == this.packageName) return
@@ -38,6 +43,8 @@ class HirzAccessibilityService : AccessibilityService() {
         // Trusted places and hours are for the owner, not for a guest or under duress.
         if (!guest && !state.duressActive && Trust.shouldBypass(this, state, packageName)) return
         if (LockPresence.isShowing(packageName)) return
+        // Hirz has been crashing: better an open app than a phone the owner cannot use.
+        if (CrashGuard.isPaused(this)) return
 
         if (LockPresence.request(packageName)) {
             store.logAsync(ActivityEntry.Kind.AUTO_LOCK, packageName)
@@ -57,7 +64,7 @@ class HirzAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
-        HirzStore.get(this).flush()
+        CrashGuard.run(this, "service stop") { HirzStore.get(this).flush() }
         super.onDestroy()
     }
 }

@@ -23,7 +23,7 @@ import java.net.UnknownHostException
 
 /** The checks before an update is installed, on fixture data. Nothing here touches the network. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34, 35])
 class UpdateVerifierTest {
 
     private val context: Application = ApplicationProvider.getApplicationContext()

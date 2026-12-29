@@ -45,7 +45,7 @@ import java.time.LocalDateTime
 
 /** Guest code, duress code, black screen, intruder photo and face-down lock. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34, 35])
 class GuardTest {
 
     @get:Rule
@@ -91,6 +91,7 @@ class GuardTest {
 
     private fun type(digits: String) {
         digits.forEach { compose.onNodeWithTag("key-$it").performClick() }
+        compose.onNodeWithTag("code-done").performClick()
         compose.waitForIdle()
     }
 
@@ -112,24 +113,30 @@ class GuardTest {
         assertFalse(store.setGuestPin(real))
         assertTrue(store.setGuestPin(guest))
         assertFalse(store.setPin(guest))
-        assertFalse(store.setDuressCode("12340099")) // wrong length
-        assertFalse(store.setDuressCode("123499")) // starts as the real code
-        assertFalse(store.setDuressCode("123999")) // one digit from it
-        assertFalse(store.setDuressCode("213499")) // two digits swapped
-        assertFalse(store.setDuressCode("567000")) // one digit from the guest code
-        assertTrue(store.setDuressCode(duress))
-        assertFalse(store.setPin("9081"))
-        assertFalse(store.setPin("9082"))
-        assertFalse(store.setGuestPin("9001"))
+        assertFalse(store.setDuressCode("567890", "0000")) // the real code must be right
+        assertFalse(store.setDuressCode("123", real)) // too short, and begins the real code
+        assertFalse(store.setDuressCode(real, real))
+        assertFalse(store.setDuressCode("1235", real)) // one key wrong
+        assertFalse(store.setDuressCode("2134", real)) // two keys swapped
+        assertFalse(store.setDuressCode("12345", real)) // one key extra
+        assertFalse(store.setDuressCode(guest, real))
+        assertTrue(store.setDuressCode(duress, real))
+        assertFalse(store.setGuestPin(duress))
+        assertFalse(store.setGuestPin(duress.dropLast(1)))
+        assertEquals(PinResult.DURESS, store.checkPin(duress, lockScreen = true))
+        // A new real code turns the duress code off, and says so in settings.
         assertTrue(store.setPin("4321"))
+        assertEquals(null, store.current.duressHash)
+        assertTrue(store.current.duressDropped)
         assertEquals(PinResult.GUEST, store.checkPin(guest, lockScreen = true))
-        assertTrue(store.isDuressCode(duress))
+        assertTrue(store.setDuressCode(duress, "4321"))
+        assertFalse(store.current.duressDropped)
     }
 
     @Test
     fun theGuestAndDuressCodesDoNotClearOrAddFailures() {
         store.setGuestPin(guest)
-        store.setDuressCode(duress)
+        store.setDuressCode(duress, real)
         repeat(3) { store.checkPin("0000", lockScreen = true) }
         store.checkPin(guest, lockScreen = true)
         store.checkPin("9081", lockScreen = true)
@@ -179,8 +186,8 @@ class GuardTest {
     }
 
     @Test
-    fun typingTheSixDigitsLocksEverythingAndOnlyTheRealCodeEndsIt() {
-        store.setDuressCode(duress)
+    fun typingTheDuressCodeLocksEverythingAndOnlyTheRealCodeEndsIt() {
+        store.setDuressCode(duress, real)
         store.setAutoLockSeconds(60)
         LockGuard.markUnlocked(bank, 600)
         val before = store.current
@@ -295,7 +302,7 @@ class GuardTest {
         }
         val plain = texts()
         store.setGuestPin(guest)
-        store.setDuressCode(duress)
+        store.setDuressCode(duress, real)
         store.setBlackScreen(true)
         store.setFaceDownLock(true)
         store.setIntruderPhoto(true)

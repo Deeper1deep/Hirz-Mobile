@@ -27,7 +27,7 @@ import java.util.Locale
  * the grace period, the rate limit, and the windows that suspend the lock.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34, 35])
 class HirzLogicTest {
 
     private lateinit var context: Context

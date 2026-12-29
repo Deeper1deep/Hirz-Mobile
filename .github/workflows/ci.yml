@@ -19,9 +19,16 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - uses: gradle/actions/setup-gradle@v4
+
+      - name: No fragment or appcompat library
+        run: |
+          ./gradlew --no-daemon -q app:dependencies --configuration releaseRuntimeClasspath > deps.txt
+          if grep -E "androidx\.(fragment|appcompat)" deps.txt; then
+            echo "::error::androidx.fragment or androidx.appcompat is back"; exit 1
+          fi
 
       - name: Lint and unit tests
         run: ./gradlew --no-daemon lintDebug testDebugUnitTest

@@ -32,6 +32,7 @@ import com.deeper.hirz.system.DuressQuiet
 import com.deeper.hirz.system.IntruderCamera
 import com.deeper.hirz.ui.Session
 import com.deeper.hirz.ui.auth.NewPinFlow
+import com.deeper.hirz.ui.auth.VerifyPin
 import com.deeper.hirz.ui.components.ConfirmDialog
 import com.deeper.hirz.ui.components.EmptyState
 import com.deeper.hirz.ui.components.HirzBanner
@@ -229,8 +230,10 @@ fun DuressScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
     var changing by rememberSaveable { mutableStateOf(false) }
     var waiting by rememberSaveable { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
+    // The real code, typed again so the duress code can be compared with it. Never saved.
+    var real by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    val clash = stringResource(R.string.code_clash)
+    val clash = stringResource(R.string.duress_refused)
     val resumed = rememberOnResume { System.nanoTime() }
     val access = remember(resumed) { DuressQuiet.allowed(context) }
 
@@ -243,25 +246,44 @@ fun DuressScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
     }
 
     if (changing) {
-        HirzPage(title = null, modifier = modifier, onBack = { changing = false }, scroll = false) {
-            NewPinFlow(
-                header = { HirzIcon(R.drawable.ic_warning, Tone.ACCENT, 64.dp) },
-                length = HirzState.DURESS_DIGITS,
-                title = stringResource(R.string.duress_code_title),
-                problem = problem,
-                onTyping = { problem = null },
-                onChosen = { code ->
-                    scope.launch {
-                        if (withContext(Dispatchers.Default) { store.setDuressCode(code) }) changing = false else problem = clash
-                    }
-                },
-            )
+        val leave = {
+            changing = false
+            real = null
+            problem = null
+        }
+        HirzPage(title = null, modifier = modifier, onBack = leave, scroll = false) {
+            val known = real
+            if (known == null) {
+                var typed by remember { mutableStateOf("") }
+                VerifyPin(
+                    store = store,
+                    header = { HirzIcon(R.drawable.ic_key, Tone.ACCENT, 64.dp) },
+                    title = stringResource(R.string.duress_real_title),
+                    onVerified = { real = typed },
+                    biometric = false,
+                    allowRecovery = false,
+                    check = { typed = it; store.checkPin(it) },
+                )
+            } else {
+                NewPinFlow(
+                    header = { HirzIcon(R.drawable.ic_warning, Tone.ACCENT, 64.dp) },
+                    title = stringResource(R.string.duress_code_title),
+                    problem = problem,
+                    onTyping = { problem = null },
+                    onChosen = { code ->
+                        scope.launch {
+                            if (withContext(Dispatchers.Default) { store.setDuressCode(code, known) }) leave() else problem = clash
+                        }
+                    },
+                )
+            }
         }
         return
     }
     HirzPage(title = stringResource(R.string.duress_title), modifier = modifier, onBack = onBack) {
         HirzBanner(stringResource(R.string.duress_body))
         HirzBanner(stringResource(R.string.duress_how), tone = Tone.WARNING)
+        if (state.duressDropped) HirzBanner(stringResource(R.string.duress_dropped), tone = Tone.WARNING)
         HirzCard {
             HirzRow(
                 title = stringResource(if (state.duressHash == null) R.string.duress_set else R.string.duress_change),

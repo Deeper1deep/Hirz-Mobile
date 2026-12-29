@@ -274,8 +274,18 @@ fun LockCodeScreen(modifier: Modifier = Modifier, onDone: () -> Unit = {}) {
     val store = rememberStore()
     var verified by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
+    var dropped by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val clash = stringResource(R.string.code_clash)
+
+    if (dropped) {
+        AlertDialog(
+            onDismissRequest = onDone,
+            title = { Text(stringResource(R.string.duress_title)) },
+            text = { Text(stringResource(R.string.duress_dropped)) },
+            confirmButton = { TextButton(onClick = onDone) { Text(stringResource(R.string.ok)) } },
+        )
+    }
 
     HirzPage(title = null, modifier = modifier, onBack = onDone, scroll = false) {
         if (!verified) {
@@ -293,10 +303,16 @@ fun LockCodeScreen(modifier: Modifier = Modifier, onDone: () -> Unit = {}) {
                 problem = problem,
                 onTyping = { problem = null },
                 onChosen = { pin ->
-                    fun done(saved: Boolean) {
-                        if (saved) onDone() else problem = clash
-                    }
                     val state = store.current
+                    val hadDuress = state.duressHash != null
+                    fun done(saved: Boolean) {
+                        when {
+                            !saved -> problem = clash
+                            // Say it now: the duress code stopped working with the old code.
+                            hadDuress -> dropped = true
+                            else -> onDone()
+                        }
+                    }
                     if (state.guestPinHash == null && state.duressHash == null) {
                         done(store.setPin(pin))
                     } else {

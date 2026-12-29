@@ -1,7 +1,5 @@
 package com.deeper.hirz.ui.components
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,8 +19,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -35,41 +31,110 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import com.deeper.hirz.data.HirzState
 import com.deeper.hirz.R
 import com.deeper.hirz.ui.theme.HirzTheme
 
-const val PIN_LENGTH = 4
+/** What can be part of a code: digits in any script, stored as 0-9, and English letters. */
+fun cleanCode(input: String): String = input
+    .mapNotNull { char ->
+        val digit = Character.digit(char, 10)
+        when {
+            digit >= 0 -> '0' + digit
+            char in 'a'..'z' || char in 'A'..'Z' -> char
+            else -> null
+        }
+    }
+    .take(HirzState.MAX_CODE)
+    .joinToString("")
 
-/** Fills left to right in both languages, like the number it stands for. */
+/**
+ * The code, shaped like a chat app's compose line: one rounded bar, the code as dots and a
+ * send key at its end. Digits come from the pad; tapping the bar opens the keyboard for letters.
+ * Nothing in it reacts to what was typed beyond the dots themselves.
+ */
 @Composable
-fun PinDots(filled: Int, error: Boolean, modifier: Modifier = Modifier, length: Int = PIN_LENGTH) {
+fun CodeLine(
+    code: String,
+    onCode: (String) -> Unit,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
     val colors = HirzTheme.colors
-    val description = stringResource(R.string.pin_entered, filled, length)
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Row(
-            modifier.semantics { contentDescription = description },
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
+    var field by remember { mutableStateOf(TextFieldValue(code, TextRange(code.length))) }
+    // A change from outside (the pad, or clearing) puts the caret back at the end.
+    val shown = if (field.text == code) field else TextFieldValue(code, TextRange(code.length))
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val label = stringResource(R.string.code_field)
+    val done = stringResource(R.string.code_done)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(colors.surface)
+            .border(1.dp, colors.divider, RoundedCornerShape(28.dp))
+            .padding(start = 20.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicTextField(
+            value = shown,
+            onValueChange = { next ->
+                val clean = cleanCode(next.text)
+                field = if (clean == next.text) next else TextFieldValue(clean, TextRange(clean.length))
+                if (clean != code) onCode(clean)
+            },
+            modifier = Modifier.weight(1f).testTag("code-field").semantics { contentDescription = label },
+            readOnly = !enabled,
+            singleLine = true,
+            textStyle = MaterialTheme.typography.headlineSmall.copy(
+                color = colors.text,
+                textDirection = TextDirection.Ltr,
+                // Typed from the start edge, as in the rest of the app.
+                textAlign = if (rtl) TextAlign.Right else TextAlign.Left,
+            ),
+            cursorBrush = SolidColor(colors.accent),
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Password,
+                imeAction = ImeAction.Done,
+                autoCorrectEnabled = false,
+                capitalization = KeyboardCapitalization.None,
+            ),
+            // The keyboard stays up after a wrong code, ready for the next try.
+            keyboardActions = KeyboardActions(onDone = { onDone() }),
+        )
+        Spacer(Modifier.width(8.dp))
+        Box(
+            Modifier
+                .size(44.dp)
+                .testTag("code-done")
+                .clip(CircleShape)
+                .background(colors.accent)
+                .clickable(enabled = enabled, role = Role.Button, onClick = onDone)
+                .semantics { contentDescription = done },
+            contentAlignment = Alignment.Center,
         ) {
-            repeat(length) { index ->
-                val on = index < filled
-                val scale by animateFloatAsState(if (on) 1f else 0.8f, label = "dot")
-                val color by animateColorAsState(
-                    when {
-                        error -> colors.danger
-                        on -> colors.accent
-                        else -> Color.Transparent
-                    },
-                    label = "dotColor",
-                )
-                Box(
-                    Modifier
-                        .size(16.dp)
-                        .scale(scale)
-                        .clip(CircleShape)
-                        .background(color)
-                        .border(1.5.dp, if (error) colors.danger else if (on) colors.accent else colors.textSecondary, CircleShape),
-                )
-            }
+            Icon(painterResource(R.drawable.ic_check), null, tint = colors.background, modifier = Modifier.size(24.dp))
         }
     }
 }

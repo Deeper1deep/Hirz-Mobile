@@ -8,6 +8,7 @@ import com.deeper.hirz.lock.Guest
 import com.deeper.hirz.lock.LockGuard
 import android.app.Notification
 import com.deeper.hirz.system.HirzNotifier
+import com.deeper.hirz.system.CrashGuard
 
 /**
  * Keeps the content of a locked app's notifications off the lock screen.
@@ -17,8 +18,10 @@ import com.deeper.hirz.system.HirzNotifier
 class HirzNotificationService : NotificationListenerService() {
 
     override fun onListenerConnected() {
-        connected = this
-        if (HirzStore.get(this).current.duressActive) sweep()
+        CrashGuard.run(this, "notification listener connected") {
+            connected = this
+            if (HirzStore.get(this).current.duressActive) sweep()
+        }
     }
 
     override fun onListenerDisconnected() {
@@ -26,6 +29,10 @@ class HirzNotificationService : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        CrashGuard.run(this, "notification posted") { handle(sbn) }
+    }
+
+    private fun handle(sbn: StatusBarNotification?) {
         val packageName = sbn?.packageName ?: return
         if (packageName == this.packageName) return
         val store = HirzStore.get(this)

@@ -35,7 +35,7 @@ import org.robolectric.shadows.ShadowBiometricManager
 
 /** Hirz's own code screen under the decoy. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34, 35])
 class GateDecoyTest {
 
     @get:Rule
@@ -67,6 +67,7 @@ class GateDecoyTest {
 
     private fun type(code: String) {
         code.forEach { compose.onNodeWithTag("key-$it").performClick() }
+        compose.onNodeWithTag("code-done").performClick()
         compose.waitForIdle()
     }
 

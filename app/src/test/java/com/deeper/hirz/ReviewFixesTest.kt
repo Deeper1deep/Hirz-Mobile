@@ -36,7 +36,7 @@ import org.robolectric.annotation.Config
 import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34, 35])
 class ReviewFixesTest {
 
     private val context: Application = ApplicationProvider.getApplicationContext()

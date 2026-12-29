@@ -59,8 +59,9 @@ object Trust {
         if (!hasLocationPermission(context)) return null
         val manager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
             ?: return null
+        // Some phones refuse this even with the permission: the name is then simply unknown.
         @Suppress("DEPRECATION")
-        val info = manager.connectionInfo ?: return null
+        val info = runCatching { manager.connectionInfo }.getOrNull() ?: return null
         @Suppress("DEPRECATION")
         val ssid = info.ssid ?: return null
         if (ssid == "<unknown ssid>") return null
