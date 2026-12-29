@@ -308,7 +308,7 @@ private fun BlackScreen() {
  * nothing and has no semantics, so accessibility services cannot find it.
  */
 @Composable
-private fun SecretCorner(store: HirzStore, modifier: Modifier) {
+internal fun SecretCorner(store: HirzStore, modifier: Modifier) {
     val view = LocalView.current
     Box(
         modifier.size(44.dp).pointerInput(Unit) {

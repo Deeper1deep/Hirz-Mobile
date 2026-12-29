@@ -258,7 +258,7 @@
     <string name="language_system">حسب النظام</string>
     <string name="settings_authentication">المصادقة</string>
     <string name="decoy_title">التمويه</string>
-    <string name="decoy_body">يُرفض الرمز الصحيح في البداية ثم يُقبل.</string>
+    <string name="decoy_body">يُرفض الرمز الصحيح في البداية ثم يُقبل. ويسري ذلك على حِرز نفسه، ويطلب الرمز كلما عدت إليه.</string>
     <string name="decoy_count_title">مرات الرفض</string>
     <string name="decoy_idle_title">البدء من جديد بعد توقف</string>
     <string name="protection_title">حماية متقدمة</string>

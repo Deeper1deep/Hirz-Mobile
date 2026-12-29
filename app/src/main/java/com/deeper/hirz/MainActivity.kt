@@ -10,6 +10,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
+import com.deeper.hirz.data.HirzStore
+import com.deeper.hirz.lock.Decoy
 import com.deeper.hirz.ui.AppPrefs
 import com.deeper.hirz.ui.Session
 import com.deeper.hirz.ui.ThemeMode
@@ -51,6 +53,10 @@ class MainActivity : FragmentActivity() {
 
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) Session.onAppStopped()
+        if (isChangingConfigurations) return
+        // Leaving Hirz's own code screen counts like closing a lock screen.
+        Decoy.restartCount()
+        // With the decoy on, even a trip to system settings ends with the code being asked again.
+        if (HirzStore.get(this).current.decoyEnabled) Session.lock() else Session.onAppStopped()
     }
 }

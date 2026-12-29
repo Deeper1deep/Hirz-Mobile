@@ -43,6 +43,7 @@ import com.deeper.hirz.BuildConfig
 import com.deeper.hirz.R
 import com.deeper.hirz.data.appLabel
 import com.deeper.hirz.system.UpdateChecker
+import com.deeper.hirz.system.UpdateStage
 import com.deeper.hirz.system.Updater
 import com.deeper.hirz.system.UpdateStatus
 import com.deeper.hirz.ui.AppPrefs
@@ -463,7 +464,7 @@ fun UpdatesScreen(
 ) {
     val context = LocalContext.current
     val version = BuildConfig.VERSION_NAME
-    var status by remember { mutableStateOf(Updater.release?.takeIf { Updater.busy } ?: initial) }
+    var status by remember { mutableStateOf(Updater.release?.takeIf { Updater.busy || Updater.stage.value != UpdateStage.Idle } ?: initial) }
     var checking by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val newer = status.checked && UpdateChecker.isNewer(status.latestVersion, version)

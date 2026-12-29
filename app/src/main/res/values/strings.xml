@@ -260,7 +260,7 @@
     <string name="language_system">Follow the system</string>
     <string name="settings_authentication">Authentication</string>
     <string name="decoy_title">Decoy unlock</string>
-    <string name="decoy_body">The right code is refused at first, then accepted.</string>
+    <string name="decoy_body">The right code is refused at first, then accepted. Hirz itself does the same, and asks again each time you come back.</string>
     <string name="decoy_count_title">Times refused</string>
     <string name="decoy_idle_title">Start over after a pause of</string>
     <string name="protection_title">Advanced protection</string>

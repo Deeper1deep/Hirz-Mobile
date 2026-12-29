@@ -20,10 +20,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -41,6 +43,9 @@ import com.deeper.hirz.R
 import com.deeper.hirz.ui.AppPrefs
 import com.deeper.hirz.ui.Session
 import com.deeper.hirz.ui.auth.VerifyPin
+import com.deeper.hirz.lock.Decoy
+import com.deeper.hirz.lock.Guest
+import com.deeper.hirz.lock.SecretCorner
 import com.deeper.hirz.lock.ownerUnlocked
 import com.deeper.hirz.ui.screens.DuressScreen
 import com.deeper.hirz.ui.screens.GuestScreen
@@ -104,16 +109,30 @@ fun HirzRoot() {
 @Composable
 private fun Gate() {
     val context = LocalContext.current
+    val store = rememberStore()
+    val state by store.state.collectAsState()
     Box(Modifier.fillMaxSize().systemBarsPadding()) {
         VerifyPin(
-            store = rememberStore(),
+            store = store,
             header = { HirzIcon(R.drawable.ic_shield, Tone.ACCENT, 72.dp) },
             title = stringResource(R.string.gate_title),
             onVerified = {
+                Decoy.clear()
                 ownerUnlocked(context)
                 Session.unlock()
             },
+            // The decoy and its fingerprint switch work here as on a lock screen, or this
+            // screen would be the way to turn them off. All of it is inert when the decoy is off.
+            check = { pin -> store.checkPin(pin) { Decoy.refuse(store.current) } },
+            onInput = { Decoy.input(store.current) },
+            fingerprintAllowed = {
+                Decoy.fingerprintAllowed(store.current) &&
+                    !store.current.duressActive && !Guest.isActive(store.current)
+            },
         )
+        if (state.decoyEnabled) {
+            SecretCorner(store, Modifier.align(AbsoluteAlignment.TopLeft))
+        }
     }
 }
 
