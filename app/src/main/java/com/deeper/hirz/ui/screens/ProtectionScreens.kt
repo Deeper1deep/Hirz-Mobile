@@ -15,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -304,8 +303,9 @@ fun PhotosScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
             EmptyState(R.drawable.ic_person, stringResource(R.string.photos_empty_title), stringResource(R.string.photos_empty_body))
         }
         photos.forEach { file ->
-            val bitmap by produceState<android.graphics.Bitmap?>(null, file) {
-                value = withContext(Dispatchers.IO) {
+            var bitmap by remember(file) { mutableStateOf<android.graphics.Bitmap?>(null) }
+            LaunchedEffect(file) {
+                bitmap = withContext(Dispatchers.IO) {
                     BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = 4 })
                 }
             }
