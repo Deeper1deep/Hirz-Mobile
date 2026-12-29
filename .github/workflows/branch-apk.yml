@@ -67,3 +67,5 @@ jobs:
           git add hirz.apk SHA256SUMS.txt
           git commit -q -m "Signed APK from ${{ github.sha }}"
           git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" dist
+
+# The signed APK and the device smoke run are also started by a push to this branch.
