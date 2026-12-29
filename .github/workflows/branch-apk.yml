@@ -5,6 +5,9 @@ on:
     branches: [fix/review-gaps]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -48,3 +51,19 @@ jobs:
         with:
           name: hirz-signed-apk
           path: dist/*
+
+      - name: Publish a plain download link
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd "$RUNNER_TEMP"
+          git init -q distrepo
+          cd distrepo
+          cp "$GITHUB_WORKSPACE/dist/hirz.apk" .
+          cp "$GITHUB_WORKSPACE/dist/SHA256SUMS.txt" .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -b dist
+          git add hirz.apk SHA256SUMS.txt
+          git commit -q -m "Signed APK from ${{ github.sha }}"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" dist
