@@ -74,7 +74,7 @@
     <string name="pin_mismatch">الرمزان غير متطابقين. ابدأ من جديد.</string>
     <string name="delete_digit">حذف آخر خانة</string>
     <string name="gate_title">أدخل الرمز</string>
-    <string name="lock_enter_pin">أدخل رمزك</string>
+    <string name="lock_enter_pin">اكتبه ثم اضغط علامة الصح.</string>
     <string name="lock_wrong_pin">الرمز غير صحيح</string>
     <string name="lock_locked_out">محاولات كثيرة. انتظر %1$s ثانية.</string>
     <string name="lock_forgot">نسيت الرمز؟</string>

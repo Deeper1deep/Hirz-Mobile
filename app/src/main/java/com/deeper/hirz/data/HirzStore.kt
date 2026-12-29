@@ -413,10 +413,13 @@ class HirzStore private constructor(context: Context) {
 
     /**
      * The ways of getting [code] by one slip that are few enough to test against a stored
-     * hash: two keys swapped, one missed, one typed twice, the wrong case, a wrong digit.
+     * hash: two keys swapped, one missed, one typed twice, the wrong case, a wrong or extra digit.
      */
     private fun slips(code: String): Set<String> = buildSet {
         add(code)
+        for (i in 0..code.length) {
+            ('0'..'9').forEach { add(code.substring(0, i) + it + code.substring(i)) }
+        }
         for (i in code.indices) {
             add(code.removeRange(i, i + 1))
             add(code.substring(0, i + 1) + code.substring(i))
@@ -435,6 +438,10 @@ class HirzStore private constructor(context: Context) {
             add(String(chars))
         }
     }
+
+    /** Each candidate costs a full derivation, so they are shared between the phone's cores. */
+    private fun anySlipMatches(code: String, stored: String): Boolean =
+        slips(code).parallelStream().anyMatch { matcher(it)(stored) }
 
     /** Whether [other] is [code] with at most one key wrong, missed, extra or swapped. */
     private fun oneSlipApart(code: String, other: String): Boolean {
@@ -455,7 +462,7 @@ class HirzStore private constructor(context: Context) {
         val real = current.pinHash ?: return false
         if (pin.length < HirzState.MIN_CODE || matcher(pin)(real)) return false
         val duress = current.duressHash
-        if (duress != null && slips(pin).any { matcher(it)(duress) }) return false
+        if (duress != null && anySlipMatches(pin, duress)) return false
         val hash = encodeCode(pin)
         return update { it.copy(guestPinHash = hash) }
     }
@@ -471,7 +478,7 @@ class HirzStore private constructor(context: Context) {
         if (code.length < HirzState.MIN_CODE || !matcher(realPin)(real)) return false
         if (realPin.startsWith(code) || oneSlipApart(realPin.lowercase(), code.lowercase())) return false
         val guest = current.guestPinHash
-        if (guest != null && slips(code).any { matcher(it)(guest) }) return false
+        if (guest != null && anySlipMatches(code, guest)) return false
         val hash = encodeCode(code)
         return update { it.copy(duressHash = hash, duressDropped = false) }
     }

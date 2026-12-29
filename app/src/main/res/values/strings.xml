@@ -74,7 +74,7 @@
     <string name="pin_mismatch">The two codes differ. Start again.</string>
     <string name="delete_digit">Delete the last character</string>
     <string name="gate_title">Enter your code</string>
-    <string name="lock_enter_pin">Enter your code</string>
+    <string name="lock_enter_pin">Type it, then tap the check mark.</string>
     <string name="lock_wrong_pin">Wrong code</string>
     <string name="lock_locked_out">Too many tries. Wait %1$s s.</string>
     <string name="lock_forgot">Forgot the code?</string>

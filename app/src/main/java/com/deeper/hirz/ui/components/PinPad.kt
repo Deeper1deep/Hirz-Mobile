@@ -41,6 +41,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
@@ -79,6 +80,7 @@ fun CodeLine(
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    onFocus: (Boolean) -> Unit = {},
 ) {
     val colors = HirzTheme.colors
     var field by remember { mutableStateOf(TextFieldValue(code, TextRange(code.length))) }
@@ -103,7 +105,7 @@ fun CodeLine(
                 field = if (clean == next.text) next else TextFieldValue(clean, TextRange(clean.length))
                 if (clean != code) onCode(clean)
             },
-            modifier = Modifier.weight(1f).testTag("code-field").semantics { contentDescription = label },
+            modifier = Modifier.weight(1f).onFocusChanged { onFocus(it.isFocused) }.testTag("code-field").semantics { contentDescription = label },
             readOnly = !enabled,
             singleLine = true,
             textStyle = MaterialTheme.typography.headlineSmall.copy(

@@ -122,7 +122,8 @@ class GuardTest {
         assertFalse(store.setDuressCode(guest, real))
         assertTrue(store.setDuressCode(duress, real))
         assertFalse(store.setGuestPin(duress))
-        assertFalse(store.setGuestPin(duress.dropLast(1)))
+        assertFalse(store.setGuestPin(duress.dropLast(1))) // one extra key would start duress
+        assertFalse(store.setGuestPin(duress.drop(1)))
         assertEquals(PinResult.DURESS, store.checkPin(duress, lockScreen = true))
         // A new real code turns the duress code off, and says so in settings.
         assertTrue(store.setPin("4321"))
@@ -139,8 +140,11 @@ class GuardTest {
         store.setDuressCode(duress, real)
         repeat(3) { store.checkPin("0000", lockScreen = true) }
         store.checkPin(guest, lockScreen = true)
-        store.checkPin("9081", lockScreen = true)
+        assertEquals(PinResult.DURESS, store.checkPin(duress, lockScreen = true))
         assertEquals(3, store.failedAttempts())
+        // The start of the duress code is just a wrong code now.
+        assertEquals(PinResult.REJECTED, store.checkPin(duress.take(4), lockScreen = true))
+        assertEquals(4, store.failedAttempts())
         // Anywhere but the lock screen the guest code is simply wrong.
         assertEquals(PinResult.REJECTED, store.checkPin(guest))
     }

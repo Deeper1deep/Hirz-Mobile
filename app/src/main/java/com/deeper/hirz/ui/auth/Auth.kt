@@ -74,7 +74,9 @@ fun PinLayout(
     onBiometric: (() -> Unit)? = null,
     footer: @Composable () -> Unit = {},
 ) {
-    val typing = WindowInsets.isImeVisible
+    var focused by remember { mutableStateOf(false) }
+    // Only the line's own keyboard moves the pad away, and closing it brings the pad back.
+    val typing = focused && WindowInsets.isImeVisible
     BoxWithConstraints(modifier.fillMaxSize().imePadding()) {
         val compact = maxHeight < 700.dp
         val height = maxHeight
@@ -106,7 +108,7 @@ fun PinLayout(
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.height(if (compact) 12.dp else 24.dp))
-                CodeLine(code, onCode, onDone, Modifier.padding(horizontal = 16.dp), enabled)
+                CodeLine(code, onCode, onDone, Modifier.padding(horizontal = 16.dp), enabled, onFocus = { focused = it })
                 if (typing) {
                     Spacer(Modifier.height(8.dp))
                 } else {
