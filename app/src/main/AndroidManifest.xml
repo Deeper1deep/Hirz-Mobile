@@ -85,7 +85,8 @@
         <activity
             android:name=".lock.LockActivity"
             android:excludeFromRecents="true"
-            android:taskAffinity=""
+            android:autoRemoveFromRecents="true"
+            android:taskAffinity="${applicationId}.lock"
             android:exported="false"
             android:launchMode="singleTop"
             android:showOnLockScreen="true"

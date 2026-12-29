@@ -74,6 +74,7 @@ class LockActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_PACKAGE = "com.deeper.hirz.extra.PACKAGE"
+        private const val DRAWN_FALLBACK_MS = 400L
         private const val STATE_FAILURES = "failures"
         private const val STATE_PHOTO = "photo"
         /** How long an app stays open after its lock screen failed, so it is not retried at once. */
@@ -115,6 +116,7 @@ class LockActivity : ComponentActivity() {
         val target = intent.getStringExtra(EXTRA_PACKAGE).orEmpty()
         if (target.isNotEmpty()) LockGuard.markUnlocked(target, FAIL_OPEN_SECONDS)
         LockPresence.left()
+        LockPresence.drawn()
         finish()
     }
 
@@ -125,6 +127,9 @@ class LockActivity : ComponentActivity() {
             finish()
             return
         }
+        // No screenshot and no picture in the recent apps list: the code, the decoy and
+        // the black screen are all this one window.
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         showOverKeyguard()
         enableEdgeToEdge()
         targetPackage = intent.getStringExtra(EXTRA_PACKAGE).orEmpty()
@@ -248,10 +253,35 @@ class LockActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (targetPackage.isNotEmpty()) LockPresence.shown(targetPackage)
+        if (targetPackage.isNotEmpty()) {
+            LockPresence.shown(targetPackage)
+            // In case the window never takes focus, as when the keyguard holds it.
+            window.decorView.postDelayed(drawn, DRAWN_FALLBACK_MS)
+        }
+    }
+
+    private val drawn = Runnable { LockPresence.drawn() }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && targetPackage.isNotEmpty()) window.decorView.post(drawn)
+    }
+
+    /**
+     * Home or the recent apps list. The lock screen does not wait around in a task of its
+     * own, where it would show up as a card: coming back to the app starts a fresh one.
+     * A call or the screen going off does not come here, so the lock stays over the app.
+     */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (isFinishing) return
+        Guest.end()
+        LockPresence.left()
+        finishAndRemoveTask()
     }
 
     override fun onPause() {
+        window.decorView.removeCallbacks(drawn)
         LockPresence.left()
         super.onPause()
     }
@@ -272,6 +302,7 @@ class LockActivity : ComponentActivity() {
      * cannot reveal it.
      */
     private fun leave() {
+        LockPresence.dismissed()
         LockPresence.left()
         Decoy.restartCount()
         Guest.end()

@@ -1,0 +1,180 @@
+package com.deeper.hirz
+
+import android.accessibilityservice.AccessibilityService
+import android.content.ComponentName
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Looper
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import com.deeper.hirz.data.HirzStore
+import com.deeper.hirz.lock.LockActivity
+import com.deeper.hirz.lock.LockGuard
+import com.deeper.hirz.lock.LockPresence
+import com.deeper.hirz.service.HirzAccessibilityService
+import java.util.concurrent.TimeUnit
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/** A locked app is covered at once, again on every return, and Hirz's windows cannot be captured. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34, 35])
+class CoverTest {
+
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private val context: android.app.Application = ApplicationProvider.getApplicationContext()
+    private val bank = "com.example.bank"
+    private val home = "com.example.home"
+    private lateinit var service: HirzAccessibilityService
+
+    @Before
+    fun setUp() {
+        val store = HirzStore.get(context)
+        store.reset()
+        store.setPin("1234")
+        store.setDeadMode(false)
+        store.setLocked(bank, true)
+        LockGuard.lockAll()
+        LockPresence.watcher = null
+        LockPresence.left()
+        val launcher = ComponentName(home, "$home.Launcher")
+        shadowOf(context.packageManager).addActivityIfNotPresent(launcher)
+        shadowOf(context.packageManager).addIntentFilterForActivity(
+            launcher,
+            IntentFilter(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_HOME)
+                addCategory(Intent.CATEGORY_DEFAULT)
+            },
+        )
+        service = Robolectric.buildService(HirzAccessibilityService::class.java).create().get()
+        started()
+    }
+
+    private fun front(app: String) {
+        val event = AccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
+        event.packageName = app
+        service.onAccessibilityEvent(event)
+    }
+
+    /** Whether a lock screen was asked for since the last call. */
+    private fun started(): Boolean {
+        var any = false
+        while (shadowOf(context).nextStartedActivity != null) any = true
+        return any
+    }
+
+    private fun pass(millis: Long) = shadowOf(Looper.getMainLooper()).idleFor(millis, TimeUnit.MILLISECONDS)
+
+    private fun lockScreen() = ActivityScenario.launch<LockActivity>(
+        Intent(context, LockActivity::class.java).putExtra(LockActivity.EXTRA_PACKAGE, bank),
+    )
+
+    @Test
+    fun theAppIsCoveredAsSoonAsItComesUp() {
+        front(bank)
+        assertTrue(service.cover.isUp)
+        assertTrue(started())
+        LockPresence.shown(bank)
+        LockPresence.drawn()
+        assertFalse(service.cover.isUp)
+    }
+
+    @Test
+    fun aCoverWithNoLockScreenBehindItGoesHomeAndComesOff() {
+        front(bank)
+        pass(3_100)
+        assertFalse(service.cover.isUp)
+        assertEquals(
+            listOf(AccessibilityService.GLOBAL_ACTION_HOME),
+            shadowOf(service).globalActionsPerformed,
+        )
+    }
+
+    @Test
+    fun goingHomeTakesTheCoverOff() {
+        front(bank)
+        front(home)
+        assertFalse(service.cover.isUp)
+    }
+
+    /** The app's window came back before the lock screen had noticed it was no longer in front. */
+    @Test
+    fun anAppThatTookTheLockScreensPlaceIsLockedAgain() {
+        front(bank)
+        started()
+        LockPresence.shown(bank)
+        LockPresence.drawn()
+        front(bank)
+        assertFalse(started())
+        LockPresence.left()
+        pass(800)
+        assertTrue(started())
+        assertTrue(service.cover.isUp)
+    }
+
+    @Test
+    fun aLateEventBeforeGoingHomeDoesNotBringTheLockBack() {
+        front(bank)
+        started()
+        LockPresence.shown(bank)
+        LockPresence.drawn()
+        front(bank)
+        LockPresence.left()
+        front(home)
+        pass(800)
+        assertFalse(started())
+    }
+
+    @Test
+    fun homeFromTheLockScreenLeavesNothingBehindAndReturningLocksAgain() {
+        lockScreen().use { scenario ->
+            compose.waitForIdle()
+            scenario.onActivity {
+                val leave = android.app.Activity::class.java.getDeclaredMethod("onUserLeaveHint")
+                leave.isAccessible = true
+                leave.invoke(it)
+                assertTrue(it.isFinishing)
+            }
+        }
+        front(home)
+        started()
+        front(bank)
+        assertTrue(started())
+        assertTrue(service.cover.isUp)
+    }
+
+    @Test
+    fun theLockScreenAndHirzItselfCannotBeCaptured() {
+        lockScreen().use { scenario ->
+            scenario.onActivity {
+                assertTrue(it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
+            }
+        }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity {
+                assertTrue(it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
+            }
+        }
+    }
+
+    @Test
+    fun theLockScreenHasATaskOfItsOwnThatIsKeptOutOfRecents() {
+        val info = context.packageManager.getActivityInfo(ComponentName(context, LockActivity::class.java), 0)
+        assertEquals(context.packageName + ".lock", info.taskAffinity)
+        assertTrue(info.flags and android.content.pm.ActivityInfo.FLAG_EXCLUDE_FROM_RECENTS != 0)
+    }
+}

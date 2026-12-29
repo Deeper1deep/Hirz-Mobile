@@ -5,6 +5,17 @@ package com.deeper.hirz.lock
  * lock screen is left, the next entry into the app launches it again.
  */
 object LockPresence {
+    /** Told when a lock screen that was in front goes, and when one has been drawn. */
+    interface Watcher {
+        fun onLeft()
+        fun onDrawn()
+
+        /** The lock screen was closed on purpose, to go home. */
+        fun onDismissed()
+    }
+
+    var watcher: Watcher? = null
+
     private var visible: String? = null
     private var requested: String? = null
 
@@ -14,8 +25,19 @@ object LockPresence {
     }
 
     fun left() {
+        val wasShowing = visible != null
         visible = null
         requested = null
+        if (wasShowing) watcher?.onLeft()
+    }
+
+    /** The lock screen's own window is on the glass, so nothing needs to cover the app for it. */
+    fun drawn() {
+        watcher?.onDrawn()
+    }
+
+    fun dismissed() {
+        watcher?.onDismissed()
     }
 
     /** True while the lock screen for this app is in front, so there is nothing to do. */
