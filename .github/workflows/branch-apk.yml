@@ -1,6 +1,8 @@
 name: Signed branch APK
 
 on:
+  push:
+    branches: [fix/review-gaps]
   workflow_dispatch:
 
 jobs:
