@@ -43,6 +43,7 @@ import com.deeper.hirz.BuildConfig
 import com.deeper.hirz.R
 import com.deeper.hirz.data.appLabel
 import com.deeper.hirz.system.UpdateChecker
+import com.deeper.hirz.system.Updater
 import com.deeper.hirz.system.UpdateStatus
 import com.deeper.hirz.ui.AppPrefs
 import com.deeper.hirz.ui.LanguageMode
@@ -451,8 +452,8 @@ fun ActivityScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
 }
 
 /**
- * The update check. Hirz only reads the latest release; the browser downloads
- * and Android installs, and the screen says exactly that.
+ * The update check, and for a newer release the download, the checks on it and the
+ * hand-over to Android's installer (see [UpdateSection]).
  */
 @Composable
 fun UpdatesScreen(
@@ -462,7 +463,7 @@ fun UpdatesScreen(
 ) {
     val context = LocalContext.current
     val version = BuildConfig.VERSION_NAME
-    var status by remember { mutableStateOf(initial) }
+    var status by remember { mutableStateOf(Updater.release?.takeIf { Updater.busy } ?: initial) }
     var checking by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val newer = status.checked && UpdateChecker.isNewer(status.latestVersion, version)
@@ -482,7 +483,12 @@ fun UpdatesScreen(
                 LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
             }
         }
-        if (status.failed) HirzBanner(stringResource(R.string.updates_failed), tone = Tone.DANGER)
+        if (status.failed) {
+            HirzBanner(
+                stringResource(if (status.offline) R.string.update_no_network else R.string.updates_failed),
+                tone = Tone.DANGER,
+            )
+        }
         if (status.checked && !newer) HirzBanner(stringResource(R.string.updates_current), tone = Tone.SUCCESS)
         if (newer) {
             status.notes?.let {
@@ -497,31 +503,17 @@ fun UpdatesScreen(
                     )
                 }
             }
-            status.sha256?.let {
-                SectionTitle(stringResource(R.string.updates_checksum))
-                HirzCard {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
-                        color = HirzTheme.colors.textSecondary,
-                        modifier = Modifier.padding(16.dp),
-                    )
-                }
-            }
-            HirzBanner(stringResource(R.string.updates_handoff))
-            status.downloadUrl?.let { url ->
-                HirzButton(
-                    stringResource(R.string.updates_download),
-                    { UpdateChecker.openDownload(context, url) },
-                    Modifier.padding(horizontal = PageGutter, vertical = 8.dp),
-                )
-            }
+            UpdateSection(status)
         }
         val check = {
             scope.launch {
                 checking = true
                 status = UpdateStatus()
                 status = UpdateChecker.check(version)
+                if (status.checked) {
+                    if (UpdateChecker.isNewer(status.latestVersion, version)) Updater.restore(context, status)
+                    else Updater.clear(context)
+                }
                 checking = false
             }
             Unit

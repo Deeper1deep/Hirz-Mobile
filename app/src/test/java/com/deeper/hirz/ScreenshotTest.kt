@@ -182,6 +182,7 @@ abstract class Screens(
                 checked = true,
                 latestVersion = "9.0.0",
                 downloadUrl = "https://example.com/hirz.apk",
+                apkUrl = "https://example.com/hirz.apk",
                 notes = "Fixes and improvements.",
                 sha256 = "0f".repeat(32),
             ),

@@ -12,7 +12,7 @@ An Arabic-first app lock for Android. Offline, no ads, no accounts.
 
 Honest limits: device admin makes a quick uninstall harder, but it does not stop a force-stop or an uninstall on a normal Android phone, and Hirz does not claim to. Blocking those needs device-owner provisioning or root.
 
-Everything else works with no network. The only network call in the app is the update check against this project's release repo.
+Everything else works with no network. The only network use in the app is checking this project's release repo for an update and downloading it.
 
 - Package: `com.deeper.hirz`
 - Android 8.0+ (minSdk 26), target Android 15
@@ -34,7 +34,7 @@ Everything else works with no network. The only network call in the app is the u
 - Opening Hirz itself needs the code (or a fingerprint, where one is enrolled), and it locks again whenever it leaves the screen.
 - An optional recovery code resets a forgotten code. Only its hash is stored.
 
-Not implemented: in-app update download, checksum verification and installer (the update screen hands the download to the browser and labels the published SHA-256 as unverified), and per-app notification exceptions.
+Updates download inside the app and are offered to Android's installer only after the SHA-256 and the signing certificate both match.
 
 ## Building
 

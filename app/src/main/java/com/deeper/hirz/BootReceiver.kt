@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.deeper.hirz.system.DuressQuiet
+import com.deeper.hirz.system.Updater
 
 /** Makes sure a restart or an update never leaves the phone silenced by Hirz. */
 class BootReceiver : BroadcastReceiver() {
@@ -11,5 +12,7 @@ class BootReceiver : BroadcastReceiver() {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
             DuressQuiet.restore(context)
         }
+        // The downloaded update has been installed; it is not needed any more.
+        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) Updater.directory(context).deleteRecursively()
     }
 }
