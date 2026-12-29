@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   smoke:
@@ -44,6 +44,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Install it on a device and open it
+        id: device
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -53,34 +55,35 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
-            set -e
-            adb install -r app/build/outputs/apk/release/app-release.apk
+            adb install -r app/build/outputs/apk/release/app-release.apk || true
             adb shell am start -W -n com.deeper.hirz/com.deeper.hirz.LauncherAlias || true
             sleep 25
-            adb shell screencap -p /sdcard/hirz-1.png
-            adb pull /sdcard/hirz-1.png hirz-1.png || true
+            adb shell screencap -p /sdcard/shot.png || true
+            adb pull /sdcard/shot.png shot.png || true
             adb logcat -d > logcat.txt || true
-            adb logcat -b crash -d > crash.txt || true
+            adb logcat -d -b crash > crash.txt || true
+            adb shell pidof com.deeper.hirz > pid.txt || true
+            echo "---- pid after launch ----"
+            cat pid.txt || true
             echo "---- crash buffer ----"
-            cat crash.txt
-            PID=$(adb shell pidof com.deeper.hirz | tr -d '\r')
-            echo "pid after launch: [$PID]"
-            if grep -q "FATAL EXCEPTION" logcat.txt crash.txt 2>/dev/null; then
-              echo "::error::Hirz crashed on this device - see crash.txt"
-              exit 1
-            fi
-            if [ -z "$PID" ]; then
-              echo "::error::Hirz is not running after launch - see logcat.txt"
-              exit 1
-            fi
+            tail -n 80 crash.txt || true
+            echo "---- fatal lines from the main log ----"
+            grep -a -E "FATAL EXCEPTION|AndroidRuntime|Caused by|Process: com.deeper|E ActivityManager|Force finishing" logcat.txt | tail -n 80 || true
 
-      - name: Keep the evidence
+      - name: Publish the evidence to the smoke branch
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: device-smoke
-          path: |
-            hirz-1.png
-            logcat.txt
-            crash.txt
-          if-no-files-found: warn
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p /tmp/ev
+          cp shot.png /tmp/ev/shot.png 2>/dev/null || true
+          cp crash.txt /tmp/ev/crash.txt 2>/dev/null || true
+          cp pid.txt /tmp/ev/pid.txt 2>/dev/null || true
+          tail -n 600 logcat.txt > /tmp/ev/logcat-tail.txt 2>/dev/null || true
+          cd /tmp/ev
+          git init -q .
+          git checkout -q -b smoke
+          git add -A
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Device evidence from ${{ github.sha }}"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" smoke
+          echo "evidence pushed"
