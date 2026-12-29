@@ -18,10 +18,12 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.deeper.hirz.data.HirzStore
 import com.deeper.hirz.lock.Decoy
+import com.deeper.hirz.system.Fingerprint
 import com.deeper.hirz.lock.Guest
 import com.deeper.hirz.ui.AppPrefs
 import com.deeper.hirz.ui.Session
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -57,6 +59,7 @@ class GateDecoyTest {
 
     @After
     fun tearDown() {
+        Fingerprint.show = Fingerprint::platformPrompt
         Decoy.clear()
         Session.lock()
     }
@@ -132,16 +135,20 @@ class GateDecoyTest {
     fun theCornerStopsTheFingerprintHereToo() {
         val manager = context.getSystemService(BiometricManager::class.java)
         Shadow.extract<ShadowBiometricManager>(manager).setCanAuthenticate(true)
-        open().use { scenario ->
+        var prompts = 0
+        Fingerprint.show = { _, _, _ -> prompts++ }
+        open().use {
             doubleTapTopLeft()
             assertTrue(Decoy.fingerprintOff)
             compose.onNodeWithTag("key-biometric").performClick()
             compose.waitForIdle()
-            scenario.onActivity {
-                it.supportFragmentManager.executePendingTransactions()
-                assertTrue(it.supportFragmentManager.fragments.isEmpty())
-            }
+            assertEquals(0, prompts)
             assertFalse(Session.unlocked)
+            // Switched back on, the same key asks again: the recorder does see a prompt.
+            doubleTapTopLeft()
+            compose.onNodeWithTag("key-biometric").performClick()
+            compose.waitForIdle()
+            assertEquals(1, prompts)
         }
     }
 

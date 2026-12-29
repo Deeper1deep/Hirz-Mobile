@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
+import androidx.annotation.VisibleForTesting
 import com.deeper.hirz.R
 
 /**
@@ -35,11 +36,18 @@ object Fingerprint {
         }
     }.getOrDefault(false)
 
+    /** What puts the check on screen. A test swaps it to see whether one was asked for. */
+    @VisibleForTesting
+    internal var show: (Activity, CancellationSignal, () -> Unit) -> Unit = ::platformPrompt
+
     /** Shows the check. Cancelling [cancel] takes it off the screen. */
     fun prompt(activity: Activity, cancel: CancellationSignal, onSuccess: () -> Unit) {
-        CrashGuard.run(activity, "fingerprint") {
-            if (Build.VERSION.SDK_INT >= 28) systemPrompt(activity, cancel, onSuccess) else sensorDialog(activity, cancel, onSuccess)
-        }
+        CrashGuard.run(activity, "fingerprint") { show(activity, cancel, onSuccess) }
+    }
+
+    @VisibleForTesting
+    internal fun platformPrompt(activity: Activity, cancel: CancellationSignal, onSuccess: () -> Unit) {
+        if (Build.VERSION.SDK_INT >= 28) systemPrompt(activity, cancel, onSuccess) else sensorDialog(activity, cancel, onSuccess)
     }
 
     @SuppressLint("MissingPermission", "NewApi")

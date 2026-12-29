@@ -20,6 +20,7 @@ import com.deeper.hirz.data.HirzState
 import com.deeper.hirz.data.HirzStore
 import com.deeper.hirz.data.PinResult
 import com.deeper.hirz.lock.Decoy
+import com.deeper.hirz.system.Fingerprint
 import com.deeper.hirz.lock.LockActivity
 import com.deeper.hirz.lock.LockGuard
 import com.deeper.hirz.ui.AppPrefs
@@ -62,6 +63,7 @@ class DecoyTest {
 
     @After
     fun tearDown() {
+        Fingerprint.show = Fingerprint::platformPrompt
         Decoy.clock = android.os.SystemClock::elapsedRealtime
         Decoy.clear()
     }
@@ -232,21 +234,17 @@ class DecoyTest {
     fun theFingerprintKeyStaysButOpensNothingWhileSwitchedOff() {
         val manager = context.getSystemService(BiometricManager::class.java)
         Shadow.extract<ShadowBiometricManager>(manager).setCanAuthenticate(true)
-        lockScreen().use { scenario ->
+        var prompts = 0
+        Fingerprint.show = { _, _, _ -> prompts++ }
+        lockScreen().use {
             doubleTapTopLeft()
             compose.onNodeWithTag("key-biometric").performClick()
             compose.waitForIdle()
-            scenario.onActivity {
-                it.supportFragmentManager.executePendingTransactions()
-                assertTrue(it.supportFragmentManager.fragments.isEmpty())
-            }
+            assertEquals(0, prompts)
             doubleTapTopLeft()
             compose.onNodeWithTag("key-biometric").performClick()
             compose.waitForIdle()
-            scenario.onActivity {
-                it.supportFragmentManager.executePendingTransactions()
-                assertFalse(it.supportFragmentManager.fragments.isEmpty())
-            }
+            assertEquals(1, prompts)
         }
     }
 
