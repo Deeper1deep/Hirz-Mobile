@@ -1,5 +1,10 @@
 package com.deeper.hirz
 
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.ViewCompat
+import androidx.core.graphics.Insets
+import androidx.compose.ui.unit.dp
+import android.view.ViewGroup
 import android.content.Context
 import android.hardware.biometrics.BiometricManager
 import androidx.compose.ui.geometry.Offset
@@ -172,6 +177,41 @@ class GateDecoyTest {
         open().use {
             compose.waitForIdle()
             compose.onNodeWithText(shown(R.string.gate_title)).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun theCornerIsReachableWithSystemBarsOnScreen() {
+        open().use { scenario ->
+            compose.waitForIdle()
+            fun headingTop() = compose.onNodeWithText(AppPrefs.localized(context).getString(R.string.lock_enter_pin))
+                .fetchSemanticsNode().boundsInRoot.top
+            val before = headingTop()
+            val bar = 96
+            scenario.onActivity {
+                val insets = WindowInsetsCompat.Builder()
+                    .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, bar, 0, 0))
+                    .build()
+                val content = it.findViewById<ViewGroup>(android.R.id.content)
+                ViewCompat.dispatchApplyWindowInsets(content.getChildAt(0), insets)
+            }
+            compose.waitForIdle()
+            // The bars really are there: the content moved down out of their way.
+            assertTrue(headingTop() > before)
+            val size = with(compose.onRoot().fetchSemanticsNode().layoutInfo.density) { 64.dp.toPx() }
+            fun doubleTap(x: Float, y: Float) {
+                compose.onRoot().performTouchInput { doubleClick(Offset(x, y)) }
+                compose.waitForIdle()
+            }
+            // The window's own corner belongs to the target, not to padding above it.
+            doubleTap(2f, 2f)
+            assertTrue(Decoy.fingerprintOff)
+            // And it reaches a full thumb below the status bar, where real touches arrive.
+            doubleTap(size - 4f, bar + size - 4f)
+            assertFalse(Decoy.fingerprintOff)
+            // No further than that.
+            doubleTap(size / 2, bar + size + 8f)
+            assertFalse(Decoy.fingerprintOff)
         }
     }
 }

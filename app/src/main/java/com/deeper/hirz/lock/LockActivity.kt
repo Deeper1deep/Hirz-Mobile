@@ -17,6 +17,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -157,23 +162,26 @@ class LockActivity : ComponentActivity() {
                         BlackScreen()
                     } else {
                         var revealed by remember { mutableStateOf(!store.current.deadMode) }
-                        Box(Modifier.fillMaxSize().background(HirzTheme.colors.background).systemBarsPadding()) {
-                            if (revealed) {
-                                LockContent(
-                                    store,
-                                    targetPackage,
-                                    onUnlocked = ::unlock,
-                                    onWrong = ::wrongCode,
-                                    onGuest = ::guestUnlock,
-                                    faceDown = { faceDown.isDown },
-                                )
-                                val state by store.state.collectAsState()
-                                if (state.decoyEnabled) {
-                                    // Physically top left in both languages: it is empty in this layout.
-                                    SecretCorner(store, Modifier.align(AbsoluteAlignment.TopLeft))
+                        // The padding is on the content, so the corner below stays at the window's own corner.
+                        Box(Modifier.fillMaxSize().background(HirzTheme.colors.background)) {
+                            Box(Modifier.fillMaxSize().systemBarsPadding()) {
+                                if (revealed) {
+                                    LockContent(
+                                        store,
+                                        targetPackage,
+                                        onUnlocked = ::unlock,
+                                        onWrong = ::wrongCode,
+                                        onGuest = ::guestUnlock,
+                                        faceDown = { faceDown.isDown },
+                                    )
+                                } else {
+                                    DeadScreen(onClose = ::leave, onReveal = { revealed = true })
                                 }
-                            } else {
-                                DeadScreen(onClose = ::leave, onReveal = { revealed = true })
+                            }
+                            val state by store.state.collectAsState()
+                            if (revealed && state.decoyEnabled) {
+                                // Physically top left in both languages: it is empty in this layout.
+                                SecretCorner(store, Modifier.align(AbsoluteAlignment.TopLeft))
                             }
                         }
                     }
@@ -334,14 +342,18 @@ private fun BlackScreen() {
 }
 
 /**
- * An unmarked square: a double tap switches the fingerprint off or back on. It draws
- * nothing and has no semantics, so accessibility services cannot find it.
+ * An unmarked area in the window's top-left corner: a double tap switches the fingerprint
+ * off or back on. It draws nothing and has no semantics, so accessibility services cannot
+ * find it.
+ *
+ * The status bar takes the touches that land on it, so the area runs from the corner to
+ * [SECRET_CORNER] below and beside the bars, where the app does receive them.
  */
 @Composable
 internal fun SecretCorner(store: HirzStore, modifier: Modifier) {
     val view = LocalView.current
     Box(
-        modifier.size(44.dp).pointerInput(Unit) {
+        modifier.pointerInput(Unit) {
             detectTapGestures(
                 onDoubleTap = {
                     Decoy.input(store.current)
@@ -356,9 +368,14 @@ internal fun SecretCorner(store: HirzStore, modifier: Modifier) {
                     )
                 },
             )
-        },
+        }
+            // After the gesture, so the bars' own height and width are part of the target.
+            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Left))
+            .size(SECRET_CORNER),
     )
 }
+
+private val SECRET_CORNER = 64.dp
 
 /**
  * Dead mode: what an intruder sees. Deliberately blank, no branding.

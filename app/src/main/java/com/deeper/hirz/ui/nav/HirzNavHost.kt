@@ -111,8 +111,10 @@ private fun Gate() {
     val context = LocalContext.current
     val store = rememberStore()
     val state by store.state.collectAsState()
-    Box(Modifier.fillMaxSize().systemBarsPadding()) {
+    // As on the lock screen: the content is padded, the corner is not.
+    Box(Modifier.fillMaxSize()) {
         VerifyPin(
+            modifier = Modifier.systemBarsPadding(),
             store = store,
             header = { HirzIcon(R.drawable.ic_shield, Tone.ACCENT, 72.dp) },
             title = stringResource(R.string.gate_title),
