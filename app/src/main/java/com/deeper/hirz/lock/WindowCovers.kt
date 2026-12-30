@@ -24,6 +24,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.ui.platform.testTag
+import com.deeper.hirz.ui.components.HirzOutlineButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -82,6 +85,7 @@ class WindowCovers(private val service: AccessibilityService) {
     /** Apps whose window cover failed: locked over the whole screen until unlocked or left. */
     private val whole = HashSet<String>()
     private val added = HashMap<String, ArrayDeque<Long>>()
+    private val logged = HashSet<String>()
     private var screen = WindowBox(0, 0, 0, 0)
 
     val isUp: Boolean get() = sheets.isNotEmpty()
@@ -114,6 +118,7 @@ class WindowCovers(private val service: AccessibilityService) {
         sheets.keys.toList().forEach(::take)
         whole.clear()
         added.clear()
+        logged.clear()
     }
 
     private fun key(target: CoverTarget) = "${target.id}/${target.packageName}"
@@ -144,7 +149,8 @@ class WindowCovers(private val service: AccessibilityService) {
             check(sheet)
         }
         if (!up) return fail(packageName)
-        if (LockPresence.request(packageName)) store.logAsync(ActivityEntry.Kind.AUTO_LOCK, packageName)
+        // Once until it is unlocked or left, however often the sheet is put back.
+        if (logged.add(packageName)) store.logAsync(ActivityEntry.Kind.AUTO_LOCK, packageName)
     }
 
     private fun move(sheet: Sheet, box: WindowBox) {
@@ -199,6 +205,7 @@ class WindowCovers(private val service: AccessibilityService) {
     private fun release(packageName: String) {
         whole.remove(packageName)
         added.remove(packageName)
+        logged.remove(packageName)
         sheets.filterValues { it.packageName == packageName }.keys.toList().forEach(::take)
     }
 
@@ -339,6 +346,7 @@ class WindowCovers(private val service: AccessibilityService) {
                         val density = LocalDensity.current
                         val factor = scale.coerceAtLeast(SMALLEST)
                         CompositionLocalProvider(LocalDensity provides Density(density.density * factor, density.fontScale)) {
+                            Box(Modifier.fillMaxSize().padding(bottom = if (isWhole) 64.dp else 0.dp)) {
                             LockStage(
                                 store,
                                 packageName,
@@ -349,6 +357,17 @@ class WindowCovers(private val service: AccessibilityService) {
                                 onClose = { leave(packageName) },
                                 faceDown = { false },
                             )
+                            // The whole-screen lock must always have a way out: it could
+                            // otherwise sit over an incoming call.
+                            }
+                            if (isWhole) {
+                                HirzOutlineButton(
+                                    stringResource(R.string.dead_close),
+                                    { leave(packageName) },
+                                    Modifier.align(Alignment.BottomCenter).systemBarsPadding().padding(8.dp)
+                                        .testTag("cover-close"),
+                                )
+                            }
                         }
                     }
                 }

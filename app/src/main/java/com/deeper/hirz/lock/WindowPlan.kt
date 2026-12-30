@@ -33,8 +33,8 @@ data class WindowDecision(
     val fullScreenActive: Boolean = false,
     /** Apps that have a window and none that fills the screen: their covers own them. */
     val windowed: Set<String> = emptySet(),
-    /** A window that could be a locked app cannot be named or placed. */
-    val unsure: Boolean = false,
+    /** Windows that could be a locked app and cannot be named or placed. */
+    val unsure: Set<Int> = emptySet(),
 )
 
 object WindowPlan {
@@ -52,7 +52,7 @@ object WindowPlan {
         needsCover: (String) -> Boolean,
     ): WindowDecision {
         val relevant = windows.filter {
-            it.visible && it.packageName != ownPackage &&
+            it.visible &&
                 (it.kind == WindowKind.APPLICATION || it.kind == WindowKind.OTHER ||
                     (it.kind == WindowKind.SYSTEM && it.packageName != null))
         }
@@ -61,22 +61,24 @@ object WindowPlan {
         // Of the windows that fill the screen only the nearest one can be seen.
         val top = relevant.filter(::full).maxByOrNull { it.layer }
         val covers = ArrayList<CoverTarget>()
-        var unsure = false
+        val unsure = HashSet<Int>()
         var fullScreen: WindowRecord? = null
         for (window in relevant) {
             val name = window.packageName
+            // Hirz's own screens count only for what they stand in front of.
+            if (name == ownPackage) continue
             if (name == null) {
-                if (!window.box.isEmpty && (!full(window) || window === top)) unsure = true
+                if (!window.box.isEmpty && (!full(window) || window === top)) unsure += window.id
                 continue
             }
             if (!needsCover(name)) continue
             when {
-                window.box.isEmpty -> unsure = true
+                window.box.isEmpty -> unsure += window.id
                 full(window) -> if (window === top) fullScreen = window
                 else -> covers += CoverTarget(window.id, name, window.box)
             }
         }
-        val named = relevant.filter { it.packageName != null }.groupBy { it.packageName!! }
+        val named = relevant.filter { it.packageName != null && it.packageName != ownPackage }.groupBy { it.packageName!! }
         return WindowDecision(
             covers = covers,
             fullScreen = fullScreen?.packageName,

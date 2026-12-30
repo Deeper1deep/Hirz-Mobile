@@ -6,7 +6,6 @@ import com.deeper.hirz.lock.WindowKind
 import com.deeper.hirz.lock.WindowPlan
 import com.deeper.hirz.lock.WindowRecord
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -38,7 +37,7 @@ class WindowPlanTest {
         val decision = decide(window(1, news, whole))
         assertTrue(decision.covers.isEmpty())
         assertNull(decision.fullScreen)
-        assertFalse(decision.unsure)
+        assertTrue(decision.unsure.isEmpty())
     }
 
     @Test
@@ -92,9 +91,16 @@ class WindowPlanTest {
 
     @Test
     fun aWindowThatCannotBeNamedOrPlacedIsNotTrusted() {
-        assertTrue(decide(window(1, news, whole), window(2, null, popup)).unsure)
-        assertTrue(decide(window(1, bank, WindowBox(0, 0, 0, 0))).unsure)
-        assertTrue(decide(window(1, null, popup, kind = WindowKind.OTHER)).unsure)
+        assertEquals(setOf(2), decide(window(1, news, whole), window(2, null, popup)).unsure)
+        assertEquals(setOf(1), decide(window(1, bank, WindowBox(0, 0, 0, 0))).unsure)
+        assertEquals(setOf(1), decide(window(1, null, popup, kind = WindowKind.OTHER)).unsure)
+    }
+
+    @Test
+    fun aLockedAppUnderHirzItselfIsNotAskedForAgain() {
+        val decision = decide(window(1, bank, whole), window(2, "com.deeper.hirz", whole))
+        assertNull(decision.fullScreen)
+        assertTrue(decision.covers.isEmpty())
     }
 
     @Test
@@ -106,7 +112,7 @@ class WindowPlanTest {
             window(4, null, popup, kind = WindowKind.SYSTEM),
             window(5, null, popup, kind = WindowKind.OVERLAY),
         )
-        assertFalse(decision.unsure)
+        assertTrue(decision.unsure.isEmpty())
         assertTrue(decision.covers.isEmpty())
     }
 }

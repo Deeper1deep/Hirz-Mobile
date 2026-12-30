@@ -61,6 +61,7 @@ class HirzAccessibilityService : AccessibilityService() {
     /** Apps the last look found only in windows smaller than the screen. */
     private var windowed = emptySet<String>()
     private var unsureLooks = 0
+    private val givenUp = HashSet<Int>()
     private var dismissedAt = -DISMISS_QUIET_MS
     private val rescan = Runnable { CrashGuard.run(this, "window scan") { scan() } }
 
@@ -121,7 +122,6 @@ class HirzAccessibilityService : AccessibilityService() {
             return
         }
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        scan()
         val packageName = event.packageName?.toString() ?: return
         if (packageName == this.packageName) return
         val at = SystemClock.elapsedRealtime()
@@ -137,6 +137,8 @@ class HirzAccessibilityService : AccessibilityService() {
         }
         val from = lastFront
         lastFront = packageName
+        // The event's own app is handled below, once.
+        scan(skip = packageName)
         // Its own windows are covered one by one: no full-screen lock for a pop-up.
         if (packageName in windowed) return
         guard(packageName, event.className?.toString().orEmpty(), from, at)
@@ -146,7 +148,7 @@ class HirzAccessibilityService : AccessibilityService() {
      * Looks at every window on screen, not only the one an event named, so a locked window
      * that is moved, resized or left open behind another app is covered all the same.
      */
-    private fun scan() {
+    private fun scan(skip: String? = null) {
         val records = windowSource()
         // No list at all says nothing. Covers already up stay where they are.
         if (records.isEmpty()) return
@@ -159,20 +161,24 @@ class HirzAccessibilityService : AccessibilityService() {
 
         // A locked app that fills the screen without having sent an event of its own.
         val full = decision.fullScreen
-        if (full != null && decision.fullScreenActive && !LockPresence.isShowing(full) &&
+        if (full != null && full != skip && decision.fullScreenActive && !LockPresence.isShowing(full) &&
             !(cover.isUp && cover.target == full) &&
             SystemClock.elapsedRealtime() - dismissedAt >= DISMISS_QUIET_MS
         ) {
             guard(full, from = "windows")
         }
 
-        if (!decision.unsure || CrashGuard.isPaused(this)) {
+        // A window still there after being sent home once is not sent home again: a system
+        // window Android never names would otherwise make the phone unusable.
+        val unsure = decision.unsure - givenUp
+        if (unsure.isEmpty() || CrashGuard.isPaused(this)) {
             unsureLooks = 0
         } else if (++unsureLooks < UNSURE_LIMIT) {
             handler.removeCallbacks(rescan)
             handler.postDelayed(rescan, UNSURE_MS)
         } else {
             unsureLooks = 0
+            givenUp += unsure
             LockTrace.log(this, "front", "window that cannot be identified: home")
             performGlobalAction(GLOBAL_ACTION_HOME)
         }

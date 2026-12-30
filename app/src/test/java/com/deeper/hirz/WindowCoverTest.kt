@@ -162,5 +162,32 @@ class WindowCoverTest {
         assertEquals(0, homes())
         pass(1_000)
         assertEquals(1, homes())
+        // Still there after home: it is left alone, not sent home for ever.
+        changed(underneath(), window(2, null, popup))
+        pass(2_000)
+        assertEquals(1, homes())
+    }
+
+    @Test
+    fun theWholeScreenLockHasAWayOut() {
+        holds = false
+        changed(underneath(), window(2, bank, popup))
+        pass(600)
+        compose.onNodeWithTag("cover-close").performClick()
+        compose.waitForIdle()
+        assertFalse(service.windowCovers.isUp)
+        assertEquals(2, homes())
+    }
+
+    @Test
+    fun aFullScreenLockedAppIsAskedForOnce() {
+        shown = listOf(WindowRecord(3, WindowKind.APPLICATION, bank, WindowBox(0, 0, 411, 891), layer = 3, active = true))
+        val event = AccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
+        event.packageName = bank
+        service.onAccessibilityEvent(event)
+        assertTrue(service.cover.isUp)
+        assertEquals(bank, shadowOf(context).nextStartedActivity.getStringExtra("com.deeper.hirz.extra.PACKAGE"))
+        assertNull(shadowOf(context).nextStartedActivity)
+        assertFalse(service.windowCovers.isUp)
     }
 }
