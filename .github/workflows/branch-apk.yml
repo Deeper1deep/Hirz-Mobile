@@ -35,7 +35,12 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          ./gradlew --no-daemon assembleRelease -PversionName="0.1.7" -PversionCode="8"
+          # One place decides the version: app/build.gradle.kts. Hardcoding it here once
+          # shipped an APK that said 0.1.7 while carrying 0.1.8's code.
+          VERSION_NAME=$(sed -n 's/.*?: "\([0-9][0-9.]*\)".*/\1/p' app/build.gradle.kts | head -1)
+          VERSION_CODE=$(sed -n 's/.*?: \([0-9][0-9]*\)$/\1/p' app/build.gradle.kts | head -1)
+          echo "building $VERSION_NAME ($VERSION_CODE)"
+          ./gradlew --no-daemon assembleRelease -PversionName="$VERSION_NAME" -PversionCode="$VERSION_CODE"
 
       - name: Verify and checksum
         run: |
