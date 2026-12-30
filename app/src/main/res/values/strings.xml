@@ -191,7 +191,7 @@
     <string name="limits_title">What Hirz cannot do</string>
     <string name="limits_body">Hirz is an app lock, not absolute protection. A force stop, an uninstall or a system restriction can stop it.</string>
     <string name="access_accessibility">Accessibility service</string>
-    <string name="access_accessibility_why">Tells Hirz which app came to the front, so it can ask for your code. Screen content is not read.</string>
+    <string name="access_accessibility_why">Tells Hirz which app came to the front, so it can ask for your code, and lets it cover locked apps on the recent-apps screen. What is inside your apps is not read.</string>
     <string name="access_accessibility_help">Open Accessibility, then Installed apps, and turn on Hirz. If Android says the setting is restricted: App info, the ⋮ menu, Allow restricted settings.</string>
     <string name="access_listener">Notification access</string>
     <string name="access_listener_why">Lets Hirz replace the content of a locked app’s notifications.</string>
@@ -376,7 +376,7 @@
     <string name="onboarding_incomplete_title">One step left</string>
     <string name="onboarding_finish">Open Hirz</string>
     <string name="accessibility_label">Hirz protection</string>
-    <string name="accessibility_description">Hirz uses this to see which app came to the front so it can ask for your code. It never reads what is on the screen.</string>
+    <string name="accessibility_description">Hirz uses this to see which app came to the front so it can ask for your code, and to find locked apps on the home and recent-apps screens so it can cover their previews. It does not read what is inside your apps, and sends nothing.</string>
     <string name="notification_listener_label">Hirz notifications</string>
     <string name="notif_channel_status">Protection status</string>
     <string name="notif_channel_status_body">The way back into Hirz when its icon is hidden.</string>

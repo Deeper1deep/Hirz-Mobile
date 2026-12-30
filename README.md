@@ -20,7 +20,7 @@ Everything else works with no network. The only network use in the app is checki
 
 ## How the lock works
 
-- `HirzAccessibilityService` listens only for window-state changes: which package came to the front. It never reads screen content.
+- `HirzAccessibilityService` watches which package came to the front. It reads the screen only while the launcher or SystemUI is in front, to find the cards of locked apps on the Recents screen and cover them. Nothing from inside an app is read, and nothing is sent anywhere.
 - If that package is locked, and no trusted network, fresh trusted place or time window applies, `LockActivity` is drawn over it.
 - A correct code or a fingerprint unlocks that app for the auto-lock period (15 s to 5 min, configurable).
 - `HirzNotificationService` replaces a locked app's notification with a content-free one.

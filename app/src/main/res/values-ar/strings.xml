@@ -191,7 +191,7 @@
     <string name="limits_title">ما لا يستطيعه حِرز</string>
     <string name="limits_body">حِرز قفل للتطبيقات وليس حماية مطلقة. يمكن أن يوقفه الإيقاف القسري أو إلغاء التثبيت أو قيود النظام.</string>
     <string name="access_accessibility">خدمة إمكانية الوصول</string>
-    <string name="access_accessibility_why">تُعلم حِرز بالتطبيق الذي ظهر ليطلب رمزك. لا يقرأ محتوى الشاشة.</string>
+    <string name="access_accessibility_why">تُعلم حِرز بالتطبيق الذي ظهر ليطلب رمزك، وتسمح له بتغطية التطبيقات المقفلة في شاشة التطبيقات الأخيرة. لا يقرأ ما بداخل تطبيقاتك.</string>
     <string name="access_accessibility_help">افتح إمكانية الوصول ثم التطبيقات المثبتة وفعّل حِرز. إذا قال أندرويد إن الإعداد مقيّد: معلومات التطبيق ثم القائمة ⋮ ثم السماح بالإعدادات المقيّدة.</string>
     <string name="access_listener">الوصول إلى الإشعارات</string>
     <string name="access_listener_why">يتيح لحِرز استبدال محتوى إشعارات التطبيقات المقفلة.</string>
@@ -374,7 +374,7 @@
     <string name="onboarding_incomplete_title">بقيت خطوة</string>
     <string name="onboarding_finish">افتح حِرز</string>
     <string name="accessibility_label">حماية حِرز</string>
-    <string name="accessibility_description">يستخدمها حِرز لمعرفة التطبيق الذي ظهر ليطلب رمزك. لا يقرأ ما على الشاشة أبدًا.</string>
+    <string name="accessibility_description">يستخدمها حِرز لمعرفة التطبيق الذي ظهر ليطلب رمزك، وللعثور على التطبيقات المقفلة في الشاشة الرئيسية وشاشة التطبيقات الأخيرة كي يغطي معايناتها. لا يقرأ ما بداخل تطبيقاتك، ولا يرسل شيئًا.</string>
     <string name="notification_listener_label">إشعارات حِرز</string>
     <string name="notif_channel_status">حالة الحماية</string>
     <string name="notif_channel_status_body">طريق العودة إلى حِرز عند إخفاء أيقونته.</string>
