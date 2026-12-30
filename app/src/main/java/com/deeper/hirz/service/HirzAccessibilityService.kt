@@ -9,6 +9,7 @@ import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.annotation.VisibleForTesting
 import com.deeper.hirz.lock.LockCover
 import android.view.accessibility.AccessibilityEvent
@@ -18,6 +19,7 @@ import com.deeper.hirz.lock.Guest
 import com.deeper.hirz.lock.LockGuard
 import com.deeper.hirz.lock.Trust
 import com.deeper.hirz.system.CrashGuard
+import com.deeper.hirz.system.LockTrace
 
 /**
  * Watches which app came to the front. If it is locked, Hirz draws its own lock
@@ -37,12 +39,15 @@ class HirzAccessibilityService : AccessibilityService() {
      */
     private var passedOver: String? = null
 
+    /** The app that came to the front before this one, so the diagnostic says what led here. */
+    private var lastFront: String? = null
+
     private val recheck = Runnable {
         CrashGuard.run(this, "lock recheck") {
             val app = passedOver ?: return@run
             passedOver = null
             // A lock screen started now would wake a phone that has just been switched off.
-            if (getSystemService(PowerManager::class.java).isInteractive) guard(app)
+            if (getSystemService(PowerManager::class.java).isInteractive) guard(app, from = "recheck")
         }
     }
 
@@ -74,6 +79,7 @@ class HirzAccessibilityService : AccessibilityService() {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val packageName = event.packageName?.toString() ?: return
         if (packageName == this.packageName) return
+        val at = SystemClock.elapsedRealtime()
         if (packageName == homePackage) Session.onHomeScreen()
         // Home, or any other app, means whatever was waiting to be covered has gone.
         if (isApp(packageName)) {
@@ -84,42 +90,77 @@ class HirzAccessibilityService : AccessibilityService() {
             // Never for the covered app itself: taking the sheet off and on again would show it.
             if (packageName != cover.target) cover.remove()
         }
-        guard(packageName)
+        val from = lastFront
+        lastFront = packageName
+        guard(packageName, event.className?.toString().orEmpty(), from, at)
     }
 
     /** Puts the lock screen up over [packageName] if it should have one. */
-    private fun guard(packageName: String) {
+    private fun guard(
+        packageName: String,
+        className: String = "",
+        from: String? = null,
+        since: Long = SystemClock.elapsedRealtime(),
+    ) {
         val store = HirzStore.get(this)
         val state = store.current
         if (!state.isLocked(packageName)) return
+        // One line per step, into the same file the camera writes to. Nothing here reads
+        // the screen: the package, the class Android reported, and the times only.
+        fun note(outcome: String) {
+            LockTrace.log(
+                this,
+                "front",
+                packageName + " " + className + " from=" + (from ?: "-") + " " + outcome +
+                    " in " + (SystemClock.elapsedRealtime() - since) + "ms",
+            )
+        }
         val guest = Guest.isActive(state)
         if (guest && packageName in state.guestApps) {
             Guest.seen()
+            note("guest=allowed")
             return
         }
-        if (LockGuard.isUnlocked(packageName)) return
+        if (LockGuard.isUnlocked(packageName)) {
+            note("grace=unlocked")
+            return
+        }
         // Trusted places and hours are for the owner, not for a guest or under duress.
-        if (!guest && !state.duressActive && Trust.shouldBypass(this, state, packageName)) return
+        if (!guest && !state.duressActive && Trust.shouldBypass(this, state, packageName)) {
+            note("bypass=trusted-place-or-hours")
+            return
+        }
         if (LockPresence.isShowing(packageName)) {
             passedOver = packageName
+            note("lock-screen=in-front")
             return
         }
         // Hirz has been crashing: better an open app than a phone the owner cannot use.
-        if (CrashGuard.isPaused(this)) return
+        if (CrashGuard.isPaused(this)) {
+            note("protection=paused-after-crashes")
+            return
+        }
 
         if (LockPresence.request(packageName)) {
             store.logAsync(ActivityEntry.Kind.AUTO_LOCK, packageName)
         }
         cover.show(packageName)
-        startActivity(
-            Intent(this, LockActivity::class.java)
-                .putExtra(LockActivity.EXTRA_PACKAGE, packageName)
-                .addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_TASK or
-                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                        Intent.FLAG_ACTIVITY_NO_ANIMATION,
-                ),
-        )
+        note("cover=" + if (cover.isUp) "up" else "down")
+        try {
+            startActivity(
+                Intent(this, LockActivity::class.java)
+                    .putExtra(LockActivity.EXTRA_PACKAGE, packageName)
+                    .addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_NO_ANIMATION,
+                    ),
+            )
+            note("launch=started")
+        } catch (error: Throwable) {
+            note("launch=failed:" + error.javaClass.simpleName)
+            throw error
+        }
     }
 
     private fun isApp(packageName: String): Boolean =

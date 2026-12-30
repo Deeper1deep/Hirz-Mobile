@@ -35,7 +35,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          ./gradlew --no-daemon assembleRelease -PversionName="0.1.1" -PversionCode="2"
+          ./gradlew --no-daemon assembleRelease -PversionName="0.1.2" -PversionCode="3"
 
       - name: Verify and checksum
         run: |
