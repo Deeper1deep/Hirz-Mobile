@@ -169,7 +169,8 @@ class ReviewFixesTest {
     @Test
     fun leavingTheLockScreenAndReopeningAtOnceLocksAgain() {
         HirzStore.get(context).setLocked(chat, true)
-        val service = Robolectric.buildService(HirzAccessibilityService::class.java).create().get()
+        val controller = Robolectric.buildService(HirzAccessibilityService::class.java).create()
+        val service = controller.get()
         fun open() {
             val event = AccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
             event.packageName = chat
@@ -184,6 +185,7 @@ class ReviewFixesTest {
         LockPresence.left()
         open()
         assertNotNull(started.nextStartedActivity)
+        controller.destroy()
     }
 
     @Test

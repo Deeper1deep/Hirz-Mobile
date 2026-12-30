@@ -75,13 +75,16 @@ class CodeAndCrashTest {
     )
 
     private fun asksFor(app: String): Boolean {
-        val service = Robolectric.buildService(HirzAccessibilityService::class.java).create().get()
+        val controller = Robolectric.buildService(HirzAccessibilityService::class.java).create()
+        val service = controller.get()
         while (shadowOf(context).nextStartedActivity != null) Unit
         LockPresence.left()
         val event = AccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
         event.packageName = app
         service.onAccessibilityEvent(event)
-        return shadowOf(context).nextStartedActivity != null
+        val asked = shadowOf(context).nextStartedActivity != null
+        controller.destroy()
+        return asked
     }
 
     private fun notifications() = shadowOf(context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)

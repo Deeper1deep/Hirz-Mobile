@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -26,6 +27,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
 
 /** A locked app is covered at once, again on every return, and Hirz's windows cannot be captured. */
@@ -39,7 +41,8 @@ class CoverTest {
     private val context: android.app.Application = ApplicationProvider.getApplicationContext()
     private val bank = "com.example.bank"
     private val home = "com.example.home"
-    private lateinit var service: HirzAccessibilityService
+    private lateinit var controller: ServiceController<HirzAccessibilityService>
+    private val service get() = controller.get()
 
     @Before
     fun setUp() {
@@ -60,8 +63,14 @@ class CoverTest {
                 addCategory(Intent.CATEGORY_DEFAULT)
             },
         )
-        service = Robolectric.buildService(HirzAccessibilityService::class.java).create().get()
+        controller = Robolectric.buildService(HirzAccessibilityService::class.java).create()
         started()
+    }
+
+    @After
+    fun tearDown() {
+        controller.destroy()
+        shadowOf(Looper.getMainLooper()).idle()
     }
 
     private fun front(app: String) {
@@ -82,6 +91,18 @@ class CoverTest {
     private fun lockScreen() = ActivityScenario.launch<LockActivity>(
         Intent(context, LockActivity::class.java).putExtra(LockActivity.EXTRA_PACKAGE, bank),
     )
+
+    @Test
+    fun moreEventsForTheSameAppDoNotPutOffGivingUp() {
+        front(bank)
+        pass(2_000)
+        front(bank)
+        pass(1_100)
+        assertFalse(service.cover.isUp)
+        assertEquals(1, shadowOf(service).globalActionsPerformed.size)
+        pass(10_000)
+        assertEquals(1, shadowOf(service).globalActionsPerformed.size)
+    }
 
     @Test
     fun theAppIsCoveredAsSoonAsItComesUp() {

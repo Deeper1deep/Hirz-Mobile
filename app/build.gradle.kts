@@ -62,10 +62,6 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             all {
-                it.testLogging {
-                    events("started", "passed", "failed")
-                    showStandardStreams = true
-                }
                 // Fetch the Android runtime jar from a mirror: Maven Central
                 // rate-limits shared CI addresses.
                 it.systemProperty(

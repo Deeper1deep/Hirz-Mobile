@@ -35,10 +35,16 @@ class LockCover(private val service: AccessibilityService) {
 
     @SuppressLint("ClickableViewAccessibility")
     fun show(packageName: String) {
+        if (view != null) {
+            // The same app again keeps the time already running, or a stream of events
+            // could hold the cover up for ever.
+            if (target != packageName) {
+                target = packageName
+                startTimer()
+            }
+            return
+        }
         target = packageName
-        handler.removeCallbacks(giveUp)
-        handler.postDelayed(giveUp, TIMEOUT_MS)
-        if (view != null) return
         CrashGuard.run(service, "lock cover") {
             val sheet = View(service)
             sheet.setBackgroundColor(service.getColor(R.color.hirz_ink))
@@ -58,24 +64,30 @@ class LockCover(private val service: AccessibilityService) {
                 params.fitInsetsTypes = WindowInsets.Type.navigationBars()
             }
             windows.addView(sheet, params)
-            println("DIAG cover added " + System.identityHashCode(sheet))
             view = sheet
+            startTimer()
         }
+    }
+
+    private fun startTimer() {
+        handler.removeCallbacks(giveUp)
+        handler.postDelayed(giveUp, TIMEOUT_MS)
     }
 
     fun remove() {
         handler.removeCallbacks(giveUp)
         val sheet = view ?: return
         view = null
-        println("DIAG cover removed " + System.identityHashCode(sheet) + " attached=" + sheet.isAttachedToWindow)
         CrashGuard.run(service, "lock cover removal") { windows.removeView(sheet) }
     }
 
+    /** Once per cover: it is taken off first, so nothing can come back through here. */
     private fun goHome() {
+        if (view == null) return
+        remove()
         CrashGuard.run(service, "lock cover home") {
             service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
         }
-        remove()
     }
 
     private companion object {
