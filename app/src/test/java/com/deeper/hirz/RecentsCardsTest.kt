@@ -48,6 +48,19 @@ class RecentsCardsTest {
     }
 
     @Test
+    fun theWholeCardIsCoveredNotThePictureInsideIt() {
+        val outer = Box(40, 300, 1040, 1900)
+        val inner = Box(60, 380, 1020, 1700)
+        val title = node(Box(140, 410, 400, 480), text = "Photos")
+        val root = node(full, children = arrayOf(
+            node(full, "overview_panel", children = arrayOf(
+                node(outer, "task", children = arrayOf(node(inner, "snapshot", children = arrayOf(title)))),
+            )),
+        ))
+        assertEquals(outer, read(root).cards.single().box)
+    }
+
+    @Test
     fun anIconOnTheHomeScreenCoversNothing() {
         val icon = node(Box(40, 900, 240, 1150), text = "Photos")
         val reading = read(node(full, children = arrayOf(node(full, "workspace", children = arrayOf(icon)))))

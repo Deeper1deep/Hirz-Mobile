@@ -99,7 +99,16 @@ class RecentsGuard(private val service: AccessibilityService) {
         }
         cover.show(reading.cards.map { it.box })
         val apps = reading.cards.map { it.packageName }.sorted()
-        if (apps != covered) LockTrace.log(service, "recents", "covered " + apps.joinToString(","))
+        if (apps != covered) {
+            LockTrace.log(
+                service,
+                "recents",
+                "covered " + apps.joinToString(",") + " boxes=" + reading.cards.joinToString(";") {
+                    val b = it.box
+                    "${it.packageName} ${b.width}x${b.height}@${b.left},${b.top} id=${it.id?.substringAfter(":id/") ?: "-"}"
+                } + " screen=${size.x}x${size.y}",
+            )
+        }
         covered = apps
         // Nothing may stay painted after Recents closes, even if no event says so.
         if (!scheduled) {

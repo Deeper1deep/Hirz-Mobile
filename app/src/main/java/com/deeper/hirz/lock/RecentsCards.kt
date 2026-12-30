@@ -27,8 +27,8 @@ object RecentsCards {
         val children: List<Node> = emptyList(),
     )
 
-    /** A preview that has to be covered, and the app it belongs to. */
-    data class Card(val packageName: String, val box: Box)
+    /** A preview that has to be covered, the app it belongs to, and the view that gave its box. */
+    data class Card(val packageName: String, val box: Box, val id: String? = null)
 
     class Reading(
         /** The screen says it is Recents. Without that nothing is ever covered. */
@@ -56,12 +56,19 @@ object RecentsCards {
         val found = ArrayList<Card>()
         var recents = false
 
-        fun walk(node: Node, card: Box?) {
+        fun walk(node: Node, card: Card?) {
             if (marks(node, launcher)) recents = true
-            val box = if (isCard(node.box, width, height)) node.box else card
+            // The outermost card-shaped view wins. A card holds its own picture, and the
+            // picture is card-shaped too: taking the innermost one paints a sheet over the
+            // middle of the card and leaves the app's frame showing around it.
+            val mine = card ?: if (isCard(node.box, width, height)) {
+                Card(packageName = "", box = node.box, id = node.id)
+            } else {
+                null
+            }
             val owner = owner(node, names)
-            if (owner != null && box != null) found.add(Card(owner, box))
-            node.children.forEach { walk(it, box) }
+            if (owner != null && mine != null) found.add(Card(owner, mine.box, mine.id))
+            node.children.forEach { walk(it, mine) }
         }
         walk(root, null)
         return Reading(recents, largest(found))
