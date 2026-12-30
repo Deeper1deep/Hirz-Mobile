@@ -294,7 +294,7 @@ class WindowCovers(private val service: AccessibilityService) {
                 setViewTreeViewModelStoreOwner(owner)
                 setViewTreeSavedStateRegistryOwner(owner)
                 setViewTreeOnBackPressedDispatcherOwner(owner)
-                addView(ComposeView(context).apply { setContent { Content() } })
+                addView(ComposeView(context).apply { setContent { SheetContent() } })
             }
 
             override fun dispatchTouchEvent(event: MotionEvent): Boolean {
@@ -320,7 +320,7 @@ class WindowCovers(private val service: AccessibilityService) {
         }
 
         @Composable
-        private fun Content() {
+        private fun SheetContent() {
             val mode by AppPrefs.theme(service).collectAsState()
             val dark = when (mode) {
                 ThemeMode.LIGHT -> false
