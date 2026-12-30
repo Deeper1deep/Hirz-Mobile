@@ -22,7 +22,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.deeper.hirz.system.Wallpaper
-import com.deeper.hirz.ui.AppPrefs
 import com.deeper.hirz.ui.theme.HirzTheme
 import com.deeper.hirz.ui.theme.LocalLockLook
 import com.deeper.hirz.ui.theme.LockLook
@@ -30,6 +29,7 @@ import com.deeper.hirz.ui.theme.LockTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** How much of the theme's own background stays over a photo, so that text on it can be read. */
 /** The softest the photo can be made, in dp, at 100. */
 private const val MAX_BLUR = 25f
 
