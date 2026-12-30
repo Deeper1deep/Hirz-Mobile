@@ -1,5 +1,6 @@
 package com.deeper.hirz.service
 
+import com.deeper.hirz.ui.AppPrefs
 import com.deeper.hirz.ui.Session
 import com.deeper.hirz.lock.LockPresence
 import com.deeper.hirz.data.ActivityEntry
@@ -14,6 +15,7 @@ import androidx.annotation.VisibleForTesting
 import com.deeper.hirz.lock.LockCover
 import com.deeper.hirz.lock.RecentsGuard
 import android.view.accessibility.AccessibilityEvent
+import com.deeper.hirz.data.HirzState
 import com.deeper.hirz.data.HirzStore
 import com.deeper.hirz.lock.LockActivity
 import com.deeper.hirz.lock.Guest
@@ -111,6 +113,12 @@ class HirzAccessibilityService : AccessibilityService() {
         val store = HirzStore.get(this)
         val state = store.current
         if (!state.isLocked(packageName)) return
+        // Setting the app up needs the system settings: asking for the code there before the
+        // owner has finished would lock him out of granting the permissions he came for.
+        if (packageName in HirzState.PROTECTED && AppPrefs.onboardingStep(this) != AppPrefs.DONE) {
+            note("setup-in-progress")
+            return
+        }
         // One line per step, into the same file the camera writes to. Nothing here reads
         // the screen: the package, the class Android reported, and the times only.
         fun note(outcome: String) {

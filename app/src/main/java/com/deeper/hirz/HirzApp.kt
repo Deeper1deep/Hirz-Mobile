@@ -12,6 +12,7 @@ import com.deeper.hirz.system.HirzNotifier
 import com.deeper.hirz.system.IconHider
 import com.deeper.hirz.system.DuressQuiet
 import com.deeper.hirz.lock.Guest
+import com.deeper.hirz.lock.LockGuard
 
 class HirzApp : Application() {
     override fun onCreate() {
@@ -26,6 +27,9 @@ class HirzApp : Application() {
                         CrashGuard.run(context, "screen off") {
                             Session.lock()
                             Guest.end()
+                            // A grace period must not survive the screen going off: coming back
+                            // later has to ask for the code again.
+                            LockGuard.lockAll()
                         }
                     }
                 },

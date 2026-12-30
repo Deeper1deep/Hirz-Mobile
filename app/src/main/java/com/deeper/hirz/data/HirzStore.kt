@@ -107,7 +107,12 @@ data class HirzState(
     val faceDownLock: Boolean = false,
     val activity: List<ActivityEntry> = emptyList(),
 ) {
-    fun isLocked(packageName: String): Boolean = packageName in lockedApps
+    /**
+     * The pages that can switch Hirz off or remove it. They ask for the code whatever the
+     * owner has chosen to lock, because a lock that the settings can undo is not a lock.
+     */
+    fun isLocked(packageName: String): Boolean =
+        packageName in lockedApps || packageName in PROTECTED
 
     companion object {
         val DECOY_COUNTS = listOf(1, 2, 3)
@@ -118,6 +123,18 @@ data class HirzState(
         const val DEFAULT_GUEST_IDLE_SECONDS = 300
         val BLACK_AFTER = listOf(2, 3, 5)
         const val DEFAULT_BLACK_AFTER = 3
+        /**
+         * System pages that can disable Hirz: the settings, the package installer and the
+         * permission controller. Locking them is what stops a stranger switching the lock off.
+         */
+        val PROTECTED = setOf(
+            "com.android.settings",
+            "com.android.packageinstaller",
+            "com.google.android.packageinstaller",
+            "com.android.permissioncontroller",
+            "com.google.android.permissioncontroller",
+        )
+
         /** A code is at least this long. The upper bound only stops runaway input. */
         const val MIN_CODE = 4
         const val MAX_CODE = 64
