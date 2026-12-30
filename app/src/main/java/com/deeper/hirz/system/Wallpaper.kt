@@ -21,7 +21,6 @@ object Wallpaper {
     const val MAX_SIDE = 1920
 
     /** Older phones cannot blur on the glass, so they draw a copy this many times smaller. */
-    private const val SOFT_FACTOR = 8
 
     private val changes = MutableStateFlow(0)
 
@@ -52,9 +51,9 @@ object Wallpaper {
         return saved
     }
 
-    fun load(context: Context, soft: Boolean): Bitmap? {
+    fun load(context: Context): Bitmap? {
         if (!exists(context)) return null
-        val options = BitmapFactory.Options().apply { inSampleSize = if (soft) SOFT_FACTOR else 1 }
+        val options = BitmapFactory.Options()
         return runCatching { BitmapFactory.decodeFile(file(context).path, options) }.getOrNull()
     }
 

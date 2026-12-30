@@ -1,6 +1,10 @@
 package com.deeper.hirz.ui.auth
 
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import com.deeper.hirz.ui.components.overPhoto
+import com.deeper.hirz.ui.components.softShade
+import com.deeper.hirz.ui.theme.HirzDarkColors
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import com.deeper.hirz.ui.theme.LocalLockLook
@@ -100,33 +104,40 @@ fun PinLayout(
                     Spacer(Modifier.height(16.dp))
                 }
                 val look = LocalLockLook.current
-                // A panel where the theme has one, and always over a photo.
-                val panel = if (look.theme.panel || look.overPhoto) {
-                    Modifier.padding(horizontal = 24.dp)
+                // Over a photo, a soft shade sits behind the words only. Some themes have a panel otherwise.
+                val behind = when {
+                    look.overPhoto -> Modifier.padding(horizontal = 32.dp).softShade(look.shade).padding(vertical = 4.dp)
+                    look.theme.panel -> Modifier.padding(horizontal = 24.dp)
                         .clip(RoundedCornerShape(20.dp))
                         .background(HirzTheme.colors.surface.copy(alpha = 0.92f))
                         .padding(vertical = 4.dp)
-                } else {
-                    Modifier
+                    else -> Modifier
                 }
-                Column(panel, horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(behind, horizontalAlignment = Alignment.CenterHorizontally) {
+                    val heading = if (look.theme.largeTitle) {
+                        MaterialTheme.typography.headlineMedium
+                    } else {
+                        MaterialTheme.typography.titleLarge
+                    }
+                    val body = MaterialTheme.typography.bodyMedium
                     Text(
                         title,
-                        style = if (look.theme.largeTitle) {
-                            MaterialTheme.typography.headlineMedium
-                        } else {
-                            MaterialTheme.typography.titleLarge
-                        },
-                        color = HirzTheme.colors.text,
+                        style = if (look.overPhoto) heading.overPhoto() else heading,
+                        color = if (look.overPhoto) Color.White else HirzTheme.colors.text,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 24.dp),
+                        modifier = Modifier.padding(horizontal = if (look.overPhoto) 12.dp else 24.dp),
                     )
                     Text(
                         message,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (error) HirzTheme.colors.danger else HirzTheme.colors.textSecondary,
+                        style = if (look.overPhoto) body.overPhoto() else body,
+                        color = when {
+                            look.overPhoto -> if (error) Color(0xFFFF9AA0) else Color.White
+                            error -> HirzTheme.colors.danger
+                            else -> HirzTheme.colors.textSecondary
+                        },
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 32.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                        modifier = Modifier.padding(horizontal = if (look.overPhoto) 12.dp else 32.dp)
+                            .semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
             }
@@ -144,7 +155,16 @@ fun PinLayout(
                         onBiometric = onBiometric,
                         keySize = if (compact) 60.dp else 76.dp,
                     )
-                    footer()
+                    if (LocalLockLook.current.overPhoto) {
+                        Column(
+                            Modifier.softShade(LocalLockLook.current.shade),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            HirzTheme(darkTheme = true, palette = HirzDarkColors) { footer() }
+                        }
+                    } else {
+                        footer()
+                    }
                     Spacer(Modifier.height(if (compact) 8.dp else 32.dp))
                 }
             }

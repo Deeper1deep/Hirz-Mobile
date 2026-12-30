@@ -15,6 +15,13 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.deeper.hirz.ui.LockAdjust
+import com.deeper.hirz.ui.components.softShade
+import kotlin.math.roundToInt
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -79,6 +86,27 @@ fun LooksScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
                 }
             }
         }
+        SectionTitle(stringResource(R.string.lockstyle_adjust))
+        var adjust by remember { mutableStateOf(AppPrefs.lockAdjust(context)) }
+        fun change(next: LockAdjust) {
+            adjust = next
+            AppPrefs.setLockAdjust(context, next)
+        }
+        // A picture right above the sliders, so their effect is seen while they move.
+        Box(
+            Modifier.fillMaxWidth().padding(horizontal = PageGutter, vertical = 6.dp)
+                .height(250.dp).clip(RoundedCornerShape(20.dp)),
+        ) {
+            key(version) { LockSkin(chosen, ownsWindow = false) { Miniature() } }
+        }
+        HirzCard {
+            if (hasPhoto) {
+                Adjuster(R.string.adjust_blur, adjust.blur, "adjust-blur") { change(adjust.copy(blur = it)) }
+                Adjuster(R.string.adjust_shade, adjust.shade, "adjust-shade") { change(adjust.copy(shade = it)) }
+            }
+            Adjuster(R.string.adjust_bar, adjust.bar, "adjust-bar") { change(adjust.copy(bar = it)) }
+            Adjuster(R.string.adjust_keys, adjust.keys, "adjust-keys") { change(adjust.copy(keys = it)) }
+        }
         SectionTitle(stringResource(R.string.lockstyle_background))
         HirzCard {
             HirzRow(
@@ -98,6 +126,23 @@ fun LooksScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun Adjuster(title: Int, value: Int, tag: String, onChange: (Int) -> Unit) {
+    val label = stringResource(title)
+    Column(Modifier.fillMaxWidth().padding(horizontal = PageGutter, vertical = 8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, style = MaterialTheme.typography.titleSmall, color = HirzTheme.colors.text)
+            Text("\u2066$value%\u2069", style = MaterialTheme.typography.titleSmall, color = HirzTheme.colors.textSecondary)
+        }
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { onChange(it.roundToInt()) },
+            valueRange = 0f..100f,
+            modifier = Modifier.testTag(tag).semantics { contentDescription = label },
+        )
     }
 }
 
@@ -148,19 +193,20 @@ private fun Miniature() {
         Box(Modifier.size(26.dp).clip(RoundedCornerShape(8.dp)).background(colors.accent))
         val title = Modifier.size(if (look.theme.largeTitle) 70.dp else 52.dp, if (look.theme.largeTitle) 9.dp else 7.dp)
         Box(
-            Modifier
-                .clip(RoundedCornerShape(6.dp))
-                .background(if (look.theme.panel || look.overPhoto) colors.surface else colors.surface.copy(alpha = 0f))
-                .padding(6.dp),
+            when {
+                look.overPhoto -> Modifier.softShade(look.shade)
+                look.theme.panel -> Modifier.clip(RoundedCornerShape(6.dp)).background(colors.surface)
+                else -> Modifier
+            }.padding(6.dp),
         ) {
-            Box(title.clip(CircleShape).background(colors.text))
+            Box(title.clip(CircleShape).background(if (look.overPhoto) Color.White else colors.text))
         }
         Box(
             Modifier
                 .size(100.dp, 18.dp)
                 .clip(RoundedCornerShape(look.theme.lineCorner / 2))
-                .background(colors.surface)
-                .border(1.dp, colors.divider, RoundedCornerShape(look.theme.lineCorner / 2)),
+                .background(colors.surface.copy(alpha = look.barAlpha))
+                .border(1.dp, colors.divider.copy(alpha = look.barAlpha), RoundedCornerShape(look.theme.lineCorner / 2)),
         )
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             listOf("123", "456", "789").forEach { row ->
@@ -168,8 +214,9 @@ private fun Miniature() {
                     row.forEach { digit ->
                         val face = when (keys) {
                             KeyStyle.FLAT -> Modifier
-                            KeyStyle.RING -> Modifier.border(1.dp, colors.accent, keyShape)
-                            else -> Modifier.background(colors.surface).border(1.dp, colors.divider, keyShape)
+                            KeyStyle.RING -> Modifier.border(1.dp, colors.accent.copy(alpha = look.keyAlpha), keyShape)
+                            else -> Modifier.background(colors.surface.copy(alpha = look.keyAlpha))
+                                .border(1.dp, colors.divider.copy(alpha = look.keyAlpha), keyShape)
                         }
                         Box(
                             Modifier
@@ -179,7 +226,11 @@ private fun Miniature() {
                                 .then(face),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(digit.toString(), style = MaterialTheme.typography.labelMedium, color = colors.text)
+                            Text(
+                                digit.toString(),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (look.keysAreClear) Color.White else colors.text,
+                            )
                         }
                     }
                 }

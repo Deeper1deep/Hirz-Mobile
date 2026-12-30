@@ -68,6 +68,17 @@ enum class LockTheme(
 }
 
 /** What the code screen's parts need to know about the look around them. */
-data class LockLook(val theme: LockTheme = LockTheme.HIRZ, val overPhoto: Boolean = false)
+data class LockLook(
+    val theme: LockTheme = LockTheme.HIRZ,
+    val overPhoto: Boolean = false,
+    val barAlpha: Float = 1f,
+    val keyAlpha: Float = 1f,
+    /** How dark the shade behind text is. Only used over a photo. */
+    val shade: Float = 0f,
+) {
+    /** Too little of the bar's own face is left to carry dark text over a photo. */
+    val barIsClear get() = overPhoto && barAlpha < 0.6f
+    val keysAreClear get() = overPhoto && keyAlpha < 0.6f
+}
 
 val LocalLockLook = staticCompositionLocalOf { LockLook() }

@@ -10,6 +10,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.TextStyle
+import com.deeper.hirz.ui.AppPrefs
+import kotlin.math.pow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
@@ -29,12 +40,32 @@ import com.deeper.hirz.ui.theme.LockTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** How much of the theme's own background stays over a photo, so that text on it can be read. */
-private const val SCRIM = 0.66f
+/** A shadow that keeps white text readable even with the shade turned off. */
+val PhotoTextShadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 1f), blurRadius = 8f)
+
+fun TextStyle.overPhoto(): TextStyle = copy(shadow = PhotoTextShadow)
+
+/** A dark patch with a soft edge, behind a block of text and nowhere else. */
+fun Modifier.softShade(strength: Float): Modifier = drawBehind {
+    if (strength <= 0f || size.height <= 0f) return@drawBehind
+    val layers = 8
+    // Each layer adds a little, so that together they reach the strength asked for.
+    val each = 1f - (1f - strength.coerceAtMost(0.95f)).pow(1f / layers)
+    val spread = 16.dp.toPx()
+    repeat(layers) { index ->
+        val out = spread * (1f - index / (layers - 1f))
+        drawRoundRect(
+            Color.Black.copy(alpha = each),
+            topLeft = Offset(-out, -out),
+            size = Size(size.width + 2 * out, size.height + 2 * out),
+            cornerRadius = CornerRadius(20.dp.toPx() + out),
+        )
+    }
+}
 
 /**
  * The chosen look around the code screen: its colours and, if the owner picked one, the
- * photo behind them, blurred and dimmed.
+ * photo behind them, as sharp as the owner left it.
  */
 @Composable
 fun LockSkin(
@@ -45,8 +76,26 @@ fun LockSkin(
 ) {
     val context = LocalContext.current
     val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val changes by AppPrefs.adjustChanges.collectAsState()
+    val adjust = remember(changes) { AppPrefs.lockAdjust(context) }
     val photo by produceState<android.graphics.Bitmap?>(null) {
-        value = withContext(Dispatchers.IO) { Wallpaper.load(context, soft = !canBlur) }
+        value = withContext(Dispatchers.IO) { Wallpaper.load(context) }
+    }
+    // Before Android 12 there is no live blur: the photo is drawn from a smaller copy.
+    val shown = remember(photo, adjust.blur) {
+        photo?.let { full ->
+            if (canBlur || adjust.blur == 0) {
+                full
+            } else {
+                val factor = 1f + adjust.blur * 0.15f
+                android.graphics.Bitmap.createScaledBitmap(
+                    full,
+                    (full.width / factor).toInt().coerceAtLeast(1),
+                    (full.height / factor).toInt().coerceAtLeast(1),
+                    true,
+                )
+            }
+        }
     }
     val own = theme.colors
     if (own != null && ownsWindow) {
@@ -60,18 +109,23 @@ fun LockSkin(
         }
     }
     HirzTheme(darkTheme = own?.isDark ?: HirzTheme.colors.isDark, palette = own ?: HirzTheme.colors) {
-        CompositionLocalProvider(LocalLockLook provides LockLook(theme, overPhoto = photo != null)) {
-            val background = HirzTheme.colors.background
-            Box(Modifier.fillMaxSize().background(background)) {
-                photo?.let {
+        val look = LockLook(
+            theme,
+            overPhoto = shown != null,
+            barAlpha = adjust.bar / 100f,
+            keyAlpha = adjust.keys / 100f,
+            shade = adjust.shade / 100f,
+        )
+        CompositionLocalProvider(LocalLockLook provides look) {
+            Box(Modifier.fillMaxSize().background(HirzTheme.colors.background)) {
+                shown?.let {
                     Image(
                         it.asImageBitmap(),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize().testTag("wallpaper")
-                            .then(if (canBlur) Modifier.blur(18.dp) else Modifier),
+                            .then(if (canBlur && adjust.blur > 0) Modifier.blur((adjust.blur * 0.25f).dp) else Modifier),
                     )
-                    Box(Modifier.fillMaxSize().background(background.copy(alpha = SCRIM)))
                 }
                 content()
             }

@@ -312,6 +312,11 @@
     <string name="lockstyle_pick">Choose a photo</string>
     <string name="lockstyle_pick_body">Shown dimmed and blurred behind the lock screen.</string>
     <string name="lockstyle_plain">Back to the plain background</string>
+    <string name="lockstyle_adjust">Adjust</string>
+    <string name="adjust_blur">Photo blur</string>
+    <string name="adjust_shade">Shade behind text</string>
+    <string name="adjust_bar">Code bar background</string>
+    <string name="adjust_keys">Number key background</string>
     <string name="lockstyle_failed">That picture could not be used.</string>
     <string name="theme_hirz">Hirz</string>
     <string name="theme_night">Night</string>

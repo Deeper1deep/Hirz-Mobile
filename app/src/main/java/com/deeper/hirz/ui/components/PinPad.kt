@@ -44,6 +44,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
@@ -88,19 +89,21 @@ fun CodeLine(
     var field by remember { mutableStateOf(TextFieldValue(code, TextRange(code.length))) }
     // A change from outside (the pad, or clearing) puts the caret back at the end.
     val shown = if (field.text == code) field else TextFieldValue(code, TextRange(code.length))
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val corner = RoundedCornerShape(LocalLockLook.current.theme.lineCorner)
+    val look = LocalLockLook.current
+    val corner = RoundedCornerShape(look.theme.lineCorner)
     val label = stringResource(R.string.code_field)
     val done = stringResource(R.string.code_done)
     Row(
         modifier
             .fillMaxWidth()
             .clip(corner)
-            .background(colors.surface)
-            .border(1.dp, colors.divider, corner)
-            .padding(start = 20.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            .background(colors.surface.copy(alpha = look.barAlpha))
+            .border(1.dp, colors.divider.copy(alpha = look.barAlpha), corner)
+            .padding(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // As wide as the send key and its gap, so the code sits in the middle of the bar.
+        Spacer(Modifier.width(52.dp))
         BasicTextField(
             value = shown,
             onValueChange = { next ->
@@ -112,10 +115,10 @@ fun CodeLine(
             readOnly = !enabled,
             singleLine = true,
             textStyle = MaterialTheme.typography.headlineSmall.copy(
-                color = colors.text,
+                color = if (look.barIsClear) Color.White else colors.text,
+                shadow = if (look.barIsClear) PhotoTextShadow else null,
                 textDirection = TextDirection.Ltr,
-                // Typed from the start edge, as in the rest of the app.
-                textAlign = if (rtl) TextAlign.Right else TextAlign.Left,
+                textAlign = TextAlign.Center,
             ),
             cursorBrush = SolidColor(colors.accent),
             visualTransformation = PasswordVisualTransformation(),
@@ -177,7 +180,8 @@ fun PinPad(
                 if (onBiometric != null) {
                     val label = stringResource(R.string.lock_biometric)
                     Key(keySize, true, onClick = onBiometric, filled = false, description = label, tag = "key-biometric") {
-                        Icon(painterResource(R.drawable.ic_fingerprint), null, tint = HirzTheme.colors.accentText, modifier = Modifier.size(32.dp))
+                        val tint = if (LocalLockLook.current.overPhoto) Color.White else HirzTheme.colors.accentText
+                        Icon(painterResource(R.drawable.ic_fingerprint), null, tint = tint, modifier = Modifier.size(32.dp))
                     }
                 } else {
                     Spacer(Modifier.size(keyWidth(keySize), keySize))
@@ -185,7 +189,8 @@ fun PinPad(
                 Key(keySize, enabled, onClick = { onDigit("0") }, tag = "key-0") { KeyLabel("0", enabled) }
                 val delete = stringResource(R.string.delete_digit)
                 Key(keySize, enabled, onClick = onDelete, filled = false, description = delete, tag = "key-delete") {
-                    Icon(painterResource(R.drawable.ic_backspace), null, tint = HirzTheme.colors.textSecondary, modifier = Modifier.size(28.dp))
+                    val tint = if (LocalLockLook.current.overPhoto) Color.White else HirzTheme.colors.textSecondary
+                    Icon(painterResource(R.drawable.ic_backspace), null, tint = tint, modifier = Modifier.size(28.dp))
                 }
             }
         }
@@ -199,10 +204,16 @@ private fun keyWidth(size: Dp): Dp =
 
 @Composable
 private fun KeyLabel(text: String, enabled: Boolean) {
+    val clear = LocalLockLook.current.keysAreClear
+    val style = MaterialTheme.typography.headlineMedium
     Text(
         text,
-        style = MaterialTheme.typography.headlineMedium,
-        color = if (enabled) HirzTheme.colors.text else HirzTheme.colors.textSecondary,
+        style = if (clear) style.overPhoto() else style,
+        color = when {
+            clear -> Color.White.copy(alpha = if (enabled) 1f else 0.6f)
+            enabled -> HirzTheme.colors.text
+            else -> HirzTheme.colors.textSecondary
+        },
     )
 }
 
@@ -218,12 +229,14 @@ private fun Key(
 ) {
     val colors = HirzTheme.colors
     val haptics = LocalHapticFeedback.current
-    val style = LocalLockLook.current.theme.keys
+    val look = LocalLockLook.current
+    val style = look.theme.keys
     val shape = if (style == KeyStyle.SQUARE) RoundedCornerShape(16.dp) else CircleShape
     val face = when {
         !filled || style == KeyStyle.FLAT -> Modifier
-        style == KeyStyle.RING -> Modifier.border(1.5.dp, colors.accent.copy(alpha = 0.7f), shape)
-        else -> Modifier.background(colors.surface).border(1.dp, colors.divider, shape)
+        style == KeyStyle.RING -> Modifier.border(1.5.dp, colors.accent.copy(alpha = 0.7f * look.keyAlpha), shape)
+        else -> Modifier.background(colors.surface.copy(alpha = look.keyAlpha))
+            .border(1.dp, colors.divider.copy(alpha = look.keyAlpha), shape)
     }
     Box(
         Modifier

@@ -17,6 +17,7 @@ import com.deeper.hirz.lock.LockGuard
 import com.deeper.hirz.lock.LockPresence
 import com.deeper.hirz.system.Wallpaper
 import com.deeper.hirz.ui.AppPrefs
+import com.deeper.hirz.ui.LockAdjust
 import com.deeper.hirz.ui.theme.LockTheme
 import java.io.File
 import org.junit.After
@@ -59,6 +60,7 @@ class LooksTest {
     fun tearDown() {
         Wallpaper.remove(context)
         AppPrefs.setLockTheme(context, LockTheme.HIRZ)
+        AppPrefs.setLockAdjust(context, LockAdjust())
         store.reset()
     }
 
@@ -94,6 +96,43 @@ class LooksTest {
                 compose.waitForIdle()
                 scenario.onActivity { assertTrue(theme.name, it.isFinishing) }
             }
+        }
+    }
+
+    @Test
+    fun thePhotoStartsSharpAndTheOwnersSettingsAreKept() {
+        context.getSharedPreferences("hirz.ui", Context.MODE_PRIVATE).edit()
+            .remove("lockBlur").remove("lockShade").remove("lockBar").remove("lockKeys").commit()
+        assertEquals(0, AppPrefs.lockAdjust(context).blur)
+        val chosen = LockAdjust(blur = 30, shade = 70, bar = 0, keys = 15)
+        AppPrefs.setLockAdjust(context, chosen)
+        assertEquals(chosen, AppPrefs.lockAdjust(context))
+    }
+
+    @Test
+    fun aClearBarAndClearKeysOverAPhotoStillWork() {
+        assertTrue(Wallpaper.save(context, picture(300, 600)))
+        AppPrefs.setLockAdjust(context, LockAdjust(blur = 100, shade = 0, bar = 0, keys = 0))
+        LockTheme.entries.forEach { theme ->
+            LockGuard.lockAll()
+            AppPrefs.setLockTheme(context, theme)
+            lockScreen().use { scenario ->
+                compose.waitUntil(5_000) { shows("wallpaper") }
+                "1234".forEach { compose.onNodeWithTag("key-$it").performScrollTo().performClick() }
+                compose.onNodeWithTag("code-done").performScrollTo().performClick()
+                compose.waitForIdle()
+                scenario.onActivity { assertTrue(theme.name, it.isFinishing) }
+            }
+        }
+    }
+
+    @Test
+    fun theTypedCodeSitsInTheMiddleOfTheBar() {
+        lockScreen().use {
+            compose.waitForIdle()
+            val field = compose.onNodeWithTag("code-field").fetchSemanticsNode().boundsInRoot
+            val screen = compose.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().first().boundsInRoot
+            assertEquals(screen.center.x, field.center.x, 2f)
         }
     }
 

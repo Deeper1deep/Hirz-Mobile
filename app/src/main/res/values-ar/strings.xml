@@ -310,6 +310,11 @@
     <string name="lockstyle_pick">اختر صورة من المعرض</string>
     <string name="lockstyle_pick_body">تظهر خافتة ومموّهة خلف شاشة القفل.</string>
     <string name="lockstyle_plain">الرجوع إلى الخلفية العادية</string>
+    <string name="lockstyle_adjust">الضبط</string>
+    <string name="adjust_blur">ضبابية الصورة</string>
+    <string name="adjust_shade">عتامة الظل خلف النص</string>
+    <string name="adjust_bar">خلفية خانة الرمز</string>
+    <string name="adjust_keys">خلفية الأرقام</string>
     <string name="lockstyle_failed">تعذّر استخدام هذه الصورة.</string>
     <string name="theme_hirz">حِرز الأصلي</string>
     <string name="theme_night">ليل</string>
