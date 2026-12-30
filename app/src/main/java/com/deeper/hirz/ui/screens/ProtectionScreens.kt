@@ -1,5 +1,10 @@
 package com.deeper.hirz.ui.screens
 
+import android.content.ClipData
+import android.content.Context
+import androidx.core.content.FileProvider
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.deeper.hirz.system.CrashGuard
 import android.Manifest
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -319,8 +324,26 @@ fun PhotosScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
     val context = LocalContext.current
     var photos by remember { mutableStateOf(IntruderCamera.photos(context)) }
     var deleting by remember { mutableStateOf<File?>(null) }
+    var failed by remember { mutableStateOf(IntruderCamera.logFile(context).exists()) }
+    // A photo can arrive, or fail to, while this screen sits in the background.
+    LifecycleResumeEffect(Unit) {
+        photos = IntruderCamera.photos(context)
+        failed = IntruderCamera.logFile(context).exists()
+        onPauseOrDispose { }
+    }
 
     HirzPage(title = stringResource(R.string.photos_title), modifier = modifier, onBack = onBack) {
+        if (failed) {
+            HirzCard {
+                HirzRow(
+                    title = stringResource(R.string.photos_log_title),
+                    subtitle = stringResource(R.string.photos_log_body),
+                    icon = R.drawable.ic_warning,
+                    tone = Tone.WARNING,
+                    onClick = { shareCameraLog(context) },
+                )
+            }
+        }
         if (photos.isEmpty()) {
             EmptyState(R.drawable.ic_person, stringResource(R.string.photos_empty_title), stringResource(R.string.photos_empty_body))
         }
@@ -358,5 +381,17 @@ fun PhotosScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
             },
             onDismiss = { deleting = null },
         )
+    }
+}
+
+private fun shareCameraLog(context: Context) {
+    CrashGuard.run(context, "share camera log") {
+        val uri = FileProvider.getUriForFile(context, context.packageName + ".updates", IntruderCamera.logFile(context))
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.clipData = ClipData.newRawUri(null, uri)
+        Session.openSystem(context, Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
     }
 }

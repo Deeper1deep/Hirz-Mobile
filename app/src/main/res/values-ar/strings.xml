@@ -302,6 +302,8 @@
     <string name="photos_title">صور المتطفلين</string>
     <string name="photos_empty_title">لا توجد صور</string>
     <string name="photos_empty_body">تظهر هنا الصور الملتقطة بعد رمز خاطئ.</string>
+    <string name="photos_log_title">لم تُلتقط الصورة الأخيرة</string>
+    <string name="photos_log_body">اضغط لمشاركة تقرير الكاميرا.</string>
     <string name="photos_delete_title">حذف هذه الصورة؟</string>
     <string name="photos_delete_body">لا يمكن استرجاعها.</string>
     <string name="face_down_title">القفل عند قلب الهاتف</string>

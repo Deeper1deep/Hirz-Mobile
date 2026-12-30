@@ -56,6 +56,7 @@ class GuardTest {
     private val bank = "com.example.bank"
     private var now = 1_000_000L
     private var photos = 0
+    private var photoWorks = true
     private val store get() = HirzStore.get(context)
 
     private val real = "1234"
@@ -75,7 +76,10 @@ class GuardTest {
         Decoy.clear()
         Session.lock()
         Guest.clock = { now }
-        IntruderCamera.shoot = { photos++ }
+        IntruderCamera.shoot = { _, done ->
+            photos++
+            done(photoWorks)
+        }
     }
 
     @After
@@ -275,6 +279,40 @@ class GuardTest {
         assertEquals(1, photos)
         assertEquals("2026-12-29_09-05-07.jpg", IntruderCamera.fileName(LocalDateTime.of(2026, 12, 29, 9, 5, 7)))
         assertTrue(IntruderCamera.directory(context).path.startsWith(context.filesDir.path))
+    }
+
+    @Test
+    fun aPhotoThatFailsIsTriedAgainOnTheNextWrongCode() {
+        shadowOf(context).grantPermissions(Manifest.permission.CAMERA)
+        store.setIntruderPhoto(true)
+        photoWorks = false
+        lockScreen().use {
+            type("0000")
+            type("0000")
+            assertEquals(2, photos)
+            photoWorks = true
+            type("0000")
+            type("0000")
+        }
+        assertEquals(3, photos)
+    }
+
+    @Test
+    fun aCameraThatCannotBeUsedSaysWhy() {
+        IntruderCamera.logFile(context).delete()
+        IntruderCamera.shoot = IntruderCamera::open
+        var saved: Boolean? = null
+        shadowOf(context).denyPermissions(Manifest.permission.CAMERA)
+        IntruderCamera.capture(context) { saved = it }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(false, saved)
+        assertTrue(IntruderCamera.logFile(context).readText().contains("permission"))
+        saved = null
+        shadowOf(context).grantPermissions(Manifest.permission.CAMERA)
+        IntruderCamera.capture(context) { saved = it }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(false, saved)
+        assertTrue(IntruderCamera.logFile(context).readText().contains("no front camera"))
     }
 
     @Test

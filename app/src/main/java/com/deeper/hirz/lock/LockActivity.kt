@@ -211,8 +211,13 @@ class LockActivity : ComponentActivity() {
     private fun wrongCode() {
         failures++
         if (!photoTaken && HirzStore.get(this).current.intruderPhoto) {
+            // Set while the attempt runs, so there is one at a time and one saved photo.
             photoTaken = true
-            IntruderCamera.capture(this)
+            val screen = targetPackage
+            IntruderCamera.capture(this) { saved ->
+                // Nothing saved: the next wrong code tries again.
+                if (!saved && screen == targetPackage) photoTaken = false
+            }
         }
     }
 
