@@ -22,6 +22,10 @@ object AppPrefs {
     private const val LANGUAGE = "language"
     private const val ONBOARDING = "onboardingStep"
     private const val LOCK_THEME = "lockTheme"
+    private const val LOCK_BLUR = "lockBlur"
+    private const val LOCK_DIM = "lockDim"
+    private const val LOCK_BAR = "lockBar"
+    private const val LOCK_KEYS = "lockKeys"
 
     /** Stored step once onboarding is complete. */
     const val DONE = -1
@@ -54,6 +58,34 @@ object AppPrefs {
 
     fun setLockTheme(context: Context, theme: LockTheme) {
         prefs(context).edit().putInt(LOCK_THEME, theme.ordinal).apply()
+    }
+
+    /** 0 to 100: how soft the photo behind the lock screen is. 0 is the photo as it is. */
+    fun lockBlur(context: Context): Int = prefs(context).getInt(LOCK_BLUR, 0).coerceIn(0, 100)
+
+    fun setLockBlur(context: Context, value: Int) {
+        prefs(context).edit().putInt(LOCK_BLUR, value.coerceIn(0, 100)).apply()
+    }
+
+    /** 0 to 100: how dark the layer over the photo is. */
+    fun lockDim(context: Context): Int = prefs(context).getInt(LOCK_DIM, 66).coerceIn(0, 100)
+
+    fun setLockDim(context: Context, value: Int) {
+        prefs(context).edit().putInt(LOCK_DIM, value.coerceIn(0, 100)).apply()
+    }
+
+    /** 0 to 100: how solid the bar the code is typed in is. */
+    fun lockBar(context: Context): Int = prefs(context).getInt(LOCK_BAR, 100).coerceIn(0, 100)
+
+    fun setLockBar(context: Context, value: Int) {
+        prefs(context).edit().putInt(LOCK_BAR, value.coerceIn(0, 100)).apply()
+    }
+
+    /** 0 to 100: how solid the number keys are, so the photo can show through them. */
+    fun lockKeys(context: Context): Int = prefs(context).getInt(LOCK_KEYS, 100).coerceIn(0, 100)
+
+    fun setLockKeys(context: Context, value: Int) {
+        prefs(context).edit().putInt(LOCK_KEYS, value.coerceIn(0, 100)).apply()
     }
 
     /** null when onboarding has never been started on this install. */

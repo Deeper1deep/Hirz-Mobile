@@ -416,4 +416,10 @@
         <item quantity="one">%1$d minute</item>
         <item quantity="other">%1$d minutes</item>
     </plurals>
+    <string name="lockstyle_photo">The photo</string>
+    <string name="lockstyle_blur">Photo blur</string>
+    <string name="lockstyle_dim">Darken the photo</string>
+    <string name="lockstyle_transparency">Transparency</string>
+    <string name="lockstyle_bar">Code bar opacity</string>
+    <string name="lockstyle_keys">Key opacity</string>
 </resources>

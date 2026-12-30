@@ -15,6 +15,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -34,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import com.deeper.hirz.MainActivity
 import com.deeper.hirz.R
 import com.deeper.hirz.system.Wallpaper
@@ -58,6 +60,11 @@ fun LooksScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
     var chosen by remember { mutableStateOf(AppPrefs.lockTheme(context)) }
     val version by Wallpaper.version.collectAsState()
     val hasPhoto = remember(version) { Wallpaper.exists(context) }
+    // The photo and the lock screen's own surfaces, as the owner wants them.
+    var blur by remember { mutableStateOf(AppPrefs.lockBlur(context)) }
+    var dim by remember { mutableStateOf(AppPrefs.lockDim(context)) }
+    var bar by remember { mutableStateOf(AppPrefs.lockBar(context)) }
+    var keys by remember { mutableStateOf(AppPrefs.lockKeys(context)) }
 
     HirzPage(title = stringResource(R.string.lockstyle_title), modifier = modifier, onBack = onBack) {
         SectionTitle(stringResource(R.string.lockstyle_themes))
@@ -98,6 +105,51 @@ fun LooksScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
                 )
             }
         }
+        if (hasPhoto) {
+            SectionTitle(stringResource(R.string.lockstyle_photo))
+            HirzCard {
+                PercentRow(stringResource(R.string.lockstyle_blur), blur, "blur") {
+                    blur = it
+                    AppPrefs.setLockBlur(context, it)
+                }
+                PercentRow(stringResource(R.string.lockstyle_dim), dim, "dim") {
+                    dim = it
+                    AppPrefs.setLockDim(context, it)
+                }
+            }
+        }
+        SectionTitle(stringResource(R.string.lockstyle_transparency))
+        HirzCard {
+            PercentRow(stringResource(R.string.lockstyle_bar), bar, "bar") {
+                bar = it
+                AppPrefs.setLockBar(context, it)
+            }
+            PercentRow(stringResource(R.string.lockstyle_keys), keys, "keys") {
+                keys = it
+                AppPrefs.setLockKeys(context, it)
+            }
+        }
+    }
+}
+
+/** One 0 to 100 control, with its value in words beside the name. */
+@Composable
+private fun PercentRow(label: String, value: Int, tag: String, onChange: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, style = MaterialTheme.typography.bodyLarge, color = HirzTheme.colors.text)
+            Text(
+                value.toString() + "%",
+                style = MaterialTheme.typography.bodyMedium,
+                color = HirzTheme.colors.textSecondary,
+            )
+        }
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { onChange(it.roundToInt()) },
+            valueRange = 0f..100f,
+            modifier = Modifier.fillMaxWidth().testTag("look-" + tag),
+        )
     }
 }
 
