@@ -8,6 +8,7 @@ import android.net.Uri
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.deeper.hirz.data.HirzStore
@@ -128,10 +129,12 @@ class LooksTest {
         lockScreen().use {
             compose.waitUntil(5_000) { shows("wallpaper") }
             repeat(store.current.blackScreenAfter) {
-                "0000".forEach { compose.onNodeWithTag("key-$it").performClick() }
+                // The panel over a photo can push the bottom row below the test's small screen.
+                "0000".forEach { compose.onNodeWithTag("key-$it").performScrollTo().performClick() }
                 compose.onNodeWithTag("code-done").performClick()
                 compose.waitForIdle()
             }
+            assertFalse(shows("key-1"))
             assertFalse(shows("wallpaper"))
         }
     }

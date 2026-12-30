@@ -105,7 +105,7 @@ fun PinLayout(
                     Modifier.padding(horizontal = 24.dp)
                         .clip(RoundedCornerShape(20.dp))
                         .background(HirzTheme.colors.surface.copy(alpha = 0.92f))
-                        .padding(vertical = 8.dp)
+                        .padding(vertical = 4.dp)
                 } else {
                     Modifier
                 }
