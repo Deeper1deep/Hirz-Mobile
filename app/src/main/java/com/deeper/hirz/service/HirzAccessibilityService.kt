@@ -12,7 +12,6 @@ import android.os.PowerManager
 import android.os.SystemClock
 import androidx.annotation.VisibleForTesting
 import com.deeper.hirz.lock.LockCover
-import com.deeper.hirz.lock.RecentsGuard
 import android.view.accessibility.AccessibilityEvent
 import com.deeper.hirz.data.HirzStore
 import com.deeper.hirz.lock.LockActivity
@@ -33,9 +32,6 @@ class HirzAccessibilityService : AccessibilityService() {
 
     @VisibleForTesting
     internal val cover by lazy { LockCover(this) }
-
-    /** Covers the Recents previews of the apps that would ask for the code. */
-    private val recents by lazy { RecentsGuard(this) }
 
     /**
      * An app whose window came up while its lock screen still counted as in front. If the
@@ -80,17 +76,9 @@ class HirzAccessibilityService : AccessibilityService() {
     }
 
     private fun handle(event: AccessibilityEvent?) {
-        if (event == null) return
-        // The Recents screen is the launcher's, or SystemUI's: its previews are covered there.
-        recents.onEvent(event)
-        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val packageName = event.packageName?.toString() ?: return
-        if (packageName == this.packageName) {
-            recents.hide()
-            return
-        }
-        // Anything that is not the launcher or SystemUI means Recents is gone.
-        if (!recents.canShowRecents(packageName)) recents.hide()
+        if (packageName == this.packageName) return
         val at = SystemClock.elapsedRealtime()
         if (packageName == homePackage) Session.onHomeScreen()
         // Home, or any other app, means whatever was waiting to be covered has gone.
@@ -188,7 +176,6 @@ class HirzAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         handler.removeCallbacks(recheck)
         cover.remove()
-        recents.hide()
         if (LockPresence.watcher === watcher) LockPresence.watcher = null
         CrashGuard.run(this, "service stop") { HirzStore.get(this).flush() }
         super.onDestroy()
