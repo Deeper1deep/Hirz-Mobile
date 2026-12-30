@@ -15,8 +15,8 @@ android {
         applicationId = "com.deeper.hirz"
         minSdk = 26
         targetSdk = 35
-        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 8
-        versionName = (project.findProperty("versionName") as String?) ?: "0.1.7"
+        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 9
+        versionName = (project.findProperty("versionName") as String?) ?: "0.1.8"
     }
 
     signingConfigs {

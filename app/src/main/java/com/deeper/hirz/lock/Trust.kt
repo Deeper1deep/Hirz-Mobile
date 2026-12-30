@@ -98,7 +98,7 @@ object Trust {
      */
     @SuppressLint("MissingPermission")
     fun currentLocation(context: Context): android.location.Location? {
-        if (!hasLocationPermission(context)) return null
+        if (!hasPreciseLocation(context)) return null
         val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
             ?: return null
         val best = runCatching {
@@ -107,11 +107,36 @@ object Trust {
                 manager.getLastKnownLocation(LocationManager.GPS_PROVIDER),
             ).maxByOrNull { it.time }
         }.getOrNull() ?: return null
-        val age = System.currentTimeMillis() - best.time
-        if (age > MAX_FIX_AGE_MS) return null
-        if (best.accuracy > MAX_FIX_ACCURACY_M) return null
-        return best
+        val usable = fixIsUsable(
+            mock = isMock(best),
+            ageMs = System.currentTimeMillis() - best.time,
+            accuracyM = best.accuracy,
+            precise = true,
+        )
+        return if (usable) best else null
     }
+
+    /**
+     * The rule a fix has to pass before a trusted place may open the app. Split out from the
+     * reading of it so the rule itself can be tested: a faked fix, a rough one, or an old one
+     * must never be enough.
+     */
+    @VisibleForTesting
+    internal fun fixIsUsable(mock: Boolean, ageMs: Long, accuracyM: Float, precise: Boolean): Boolean {
+        if (mock) return false
+        if (!precise) return false
+        if (ageMs < 0 || ageMs > MAX_FIX_AGE_MS) return false
+        return accuracyM <= MAX_FIX_ACCURACY_M
+    }
+
+    /** A fix that an app made up, rather than the phone's own hardware, opens nothing. */
+    private fun isMock(location: android.location.Location): Boolean =
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            location.isMock
+        } else {
+            @Suppress("DEPRECATION")
+            location.isFromMockProvider
+        }
 
     fun insideWindow(state: HirzState, packageName: String): Boolean {
         val calendar = Calendar.getInstance()
@@ -127,5 +152,13 @@ object Trust {
         context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED ||
             context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+
+    /**
+     * Trusting a place needs the exact position, not the neighbourhood: a coarse fix can be
+     * kilometres wide, which would open the app from outside the place it trusts.
+     */
+    fun hasPreciseLocation(context: Context): Boolean =
+        context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
 }
