@@ -68,13 +68,6 @@ enum class LockTheme(
 }
 
 /** What the code screen's parts need to know about the look around them. */
-data class LockLook(
-    val theme: LockTheme = LockTheme.HIRZ,
-    val overPhoto: Boolean = false,
-    /** How solid the code bar is, 0 to 1. */
-    val barAlpha: Float = 1f,
-    /** How solid the number keys are, 0 to 1. */
-    val keyAlpha: Float = 1f,
-)
+data class LockLook(val theme: LockTheme = LockTheme.HIRZ, val overPhoto: Boolean = false)
 
 val LocalLockLook = staticCompositionLocalOf { LockLook() }

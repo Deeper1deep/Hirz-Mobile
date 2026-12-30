@@ -88,6 +88,7 @@ fun CodeLine(
     var field by remember { mutableStateOf(TextFieldValue(code, TextRange(code.length))) }
     // A change from outside (the pad, or clearing) puts the caret back at the end.
     val shown = if (field.text == code) field else TextFieldValue(code, TextRange(code.length))
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val corner = RoundedCornerShape(LocalLockLook.current.theme.lineCorner)
     val label = stringResource(R.string.code_field)
     val done = stringResource(R.string.code_done)
@@ -95,7 +96,7 @@ fun CodeLine(
         modifier
             .fillMaxWidth()
             .clip(corner)
-            .background(colors.surface.copy(alpha = LocalLockLook.current.barAlpha))
+            .background(colors.surface)
             .border(1.dp, colors.divider, corner)
             .padding(start = 20.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -113,8 +114,8 @@ fun CodeLine(
             textStyle = MaterialTheme.typography.headlineSmall.copy(
                 color = colors.text,
                 textDirection = TextDirection.Ltr,
-                // Centred in the bar, in both directions: a right-aligned code looked adrift.
-                textAlign = TextAlign.Center,
+                // Typed from the start edge, as in the rest of the app.
+                textAlign = if (rtl) TextAlign.Right else TextAlign.Left,
             ),
             cursorBrush = SolidColor(colors.accent),
             visualTransformation = PasswordVisualTransformation(),
@@ -222,9 +223,7 @@ private fun Key(
     val face = when {
         !filled || style == KeyStyle.FLAT -> Modifier
         style == KeyStyle.RING -> Modifier.border(1.5.dp, colors.accent.copy(alpha = 0.7f), shape)
-        else -> Modifier
-            .background(colors.surface.copy(alpha = LocalLockLook.current.keyAlpha))
-            .border(1.dp, colors.divider, shape)
+        else -> Modifier.background(colors.surface).border(1.dp, colors.divider, shape)
     }
     Box(
         Modifier

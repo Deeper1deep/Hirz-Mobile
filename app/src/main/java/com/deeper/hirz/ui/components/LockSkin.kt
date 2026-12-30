@@ -30,8 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** How much of the theme's own background stays over a photo, so that text on it can be read. */
-/** The softest the photo can be made, in dp, at 100. */
-private const val MAX_BLUR = 25f
+private const val SCRIM = 0.66f
 
 /**
  * The chosen look around the code screen: its colours and, if the owner picked one, the
@@ -49,8 +48,6 @@ fun LockSkin(
     val photo by produceState<android.graphics.Bitmap?>(null) {
         value = withContext(Dispatchers.IO) { Wallpaper.load(context, soft = !canBlur) }
     }
-    val blur = AppPrefs.lockBlur(context)
-    val dim = AppPrefs.lockDim(context)
     val own = theme.colors
     if (own != null && ownsWindow) {
         val view = LocalView.current
@@ -63,14 +60,7 @@ fun LockSkin(
         }
     }
     HirzTheme(darkTheme = own?.isDark ?: HirzTheme.colors.isDark, palette = own ?: HirzTheme.colors) {
-        CompositionLocalProvider(
-            LocalLockLook provides LockLook(
-                theme,
-                overPhoto = photo != null,
-                barAlpha = AppPrefs.lockBar(context) / 100f,
-                keyAlpha = AppPrefs.lockKeys(context) / 100f,
-            ),
-        ) {
+        CompositionLocalProvider(LocalLockLook provides LockLook(theme, overPhoto = photo != null)) {
             val background = HirzTheme.colors.background
             Box(Modifier.fillMaxSize().background(background)) {
                 photo?.let {
@@ -79,14 +69,9 @@ fun LockSkin(
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize().testTag("wallpaper")
-                            // The owner's own setting: 0 leaves the photo exactly as it is.
-                            .then(
-                                if (canBlur && blur > 0) Modifier.blur((blur / 100f * MAX_BLUR).dp) else Modifier,
-                            ),
+                            .then(if (canBlur) Modifier.blur(18.dp) else Modifier),
                     )
-                    if (dim > 0) {
-                        Box(Modifier.fillMaxSize().background(background.copy(alpha = dim / 100f)))
-                    }
+                    Box(Modifier.fillMaxSize().background(background.copy(alpha = SCRIM)))
                 }
                 content()
             }

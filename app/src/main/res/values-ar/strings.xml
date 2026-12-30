@@ -450,10 +450,4 @@
         <item quantity="many">%1$d دقيقة</item>
         <item quantity="other">%1$d دقيقة</item>
     </plurals>
-    <string name="lockstyle_photo">الصورة</string>
-    <string name="lockstyle_blur">تمويه الصورة</string>
-    <string name="lockstyle_dim">تعتيم الصورة</string>
-    <string name="lockstyle_transparency">الشفافية</string>
-    <string name="lockstyle_bar">شفافية شريط الرمز</string>
-    <string name="lockstyle_keys">شفافية الأزرار</string>
 </resources>
