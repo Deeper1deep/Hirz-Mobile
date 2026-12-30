@@ -1,5 +1,8 @@
 package com.deeper.hirz.lock
 
+import com.deeper.hirz.ui.theme.DesignStyle
+import com.deeper.hirz.ui.theme.LocalDesignStyle
+import com.deeper.hirz.ui.components.Seal
 import com.deeper.hirz.ui.components.LockSkin
 import androidx.compose.foundation.layout.BoxScope
 import androidx.lifecycle.Lifecycle
@@ -357,7 +360,13 @@ fun LockContent(
     val label = remember(packageName) { appLabel(context, packageName) }
     VerifyPin(
         store = store,
-        header = { AppIcon(packageName, 76.dp) },
+        header = {
+            if (LocalDesignStyle.current == DesignStyle.BOLD) {
+                Seal(128.dp) { AppIcon(packageName, 64.dp) }
+            } else {
+                AppIcon(packageName, 76.dp)
+            }
+        },
         title = label,
         onVerified = onUnlocked,
         // Queued, so a wrong code is not slower on screen than a decoy refusal.

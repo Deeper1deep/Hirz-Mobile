@@ -1,5 +1,10 @@
 package com.deeper.hirz
 
+import com.deeper.hirz.ui.theme.DesignStyle
+import com.deeper.hirz.ui.theme.LocalDesignStyle
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
+import org.robolectric.Shadows.shadowOf
 import com.deeper.hirz.ui.LanguageMode
 import com.deeper.hirz.ui.AppPrefs
 import android.content.Context
@@ -80,6 +85,8 @@ abstract class Screens(
         store.reset()
         store.setPin("1234")
         Session.lock()
+        name(CHAT, if (arabic) "الصور" else "Photos")
+        name(BANK, if (arabic) "البنك" else "Bank")
     }
 
     private fun fill() {
@@ -94,15 +101,36 @@ abstract class Screens(
         store.log(ActivityEntry.Kind.UNLOCKED, BANK)
     }
 
-    private fun shot(name: String, content: @Composable () -> Unit) {
+    /** Real app names in the renders, not test package names. */
+    private fun name(packageName: String, label: String) {
+        val manager = shadowOf(context.packageManager)
+        manager.installPackage(
+            PackageInfo().also {
+                it.packageName = packageName
+                it.applicationInfo = ApplicationInfo().also { app ->
+                    app.packageName = packageName
+                    app.nonLocalizedLabel = label
+                }
+            },
+        )
+        manager.setApplicationIcon(packageName, ColorDrawable(0xFF3E7BFA.toInt()))
+    }
+
+    private fun shot(name: String, style: DesignStyle = DesignStyle.QUIET, content: @Composable () -> Unit) {
         compose.setContent {
             val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+            CompositionLocalProvider(
+                LocalDensity provides Density(density.density, fontScale),
+                LocalDesignStyle provides style,
+            ) {
                 HirzTheme(darkTheme = dark) {
                     Box(Modifier.fillMaxSize().background(HirzTheme.colors.background)) { content() }
                 }
             }
         }
+        // App icons are decoded off the main thread.
+        compose.waitForIdle()
+        Thread.sleep(300)
         compose.onRoot().captureRoboImage("build/screenshots/$variant-$name.png")
     }
 
@@ -210,8 +238,37 @@ abstract class Screens(
 
     @Test fun lockEmerald() = themed("24-lock-emerald", LockTheme.EMERALD)
 
-    private fun themed(name: String, theme: LockTheme) =
-        shot(name) { LockSkin(theme, ownsWindow = false) { LockContent(store, CHAT, onUnlocked = {}) } }
+    // The bold direction, under the same numbers so each sits beside its quiet twin.
+
+    @Test fun boldGate() = shot("00-gate-bold", DesignStyle.BOLD) { HirzRoot() }
+
+    @Test fun boldHome() {
+        fill()
+        shot("02-home-bold", DesignStyle.BOLD) { HomeScreen() }
+    }
+
+    @Test fun quietHome() {
+        fill()
+        shot("02-home") { HomeScreen() }
+    }
+
+    @Test fun boldSettings() = shot("14-settings-bold", DesignStyle.BOLD) { SettingsScreen() }
+
+    @Test fun boldLock() = shot("17-lock-bold", DesignStyle.BOLD) { LockContent(store, CHAT, onUnlocked = {}) }
+
+    @Test fun boldProtection() {
+        fill()
+        shot("19-protection-bold", DesignStyle.BOLD) { ProtectionScreen() }
+    }
+
+    @Test fun boldLockNight() = themed("22-lock-night-bold", LockTheme.NIGHT, DesignStyle.BOLD)
+
+    @Test fun boldLockSand() = themed("23-lock-sand-bold", LockTheme.SAND, DesignStyle.BOLD)
+
+    @Test fun boldLockEmerald() = themed("24-lock-emerald-bold", LockTheme.EMERALD, DesignStyle.BOLD)
+
+    private fun themed(name: String, theme: LockTheme, style: DesignStyle = DesignStyle.QUIET) =
+        shot(name, style) { LockSkin(theme, ownsWindow = false) { LockContent(store, CHAT, onUnlocked = {}) } }
 }
 
 @Config(sdk = [34], qualifiers = "ar-rEG-w412dp-h1300dp-xhdpi")

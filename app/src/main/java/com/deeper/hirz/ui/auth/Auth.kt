@@ -1,5 +1,17 @@
 package com.deeper.hirz.ui.auth
 
+import com.deeper.hirz.ui.theme.DesignStyle
+import com.deeper.hirz.ui.theme.LocalDesignStyle
+import com.deeper.hirz.ui.components.sealWatermark
+import com.deeper.hirz.ui.components.litRim
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import com.deeper.hirz.ui.components.overPhoto
@@ -89,7 +101,9 @@ fun PinLayout(
     var focused by remember { mutableStateOf(false) }
     // Only the line's own keyboard moves the pad away, and closing it brings the pad back.
     val typing = focused && WindowInsets.isImeVisible
-    BoxWithConstraints(modifier.fillMaxSize().imePadding()) {
+    val bold = LocalDesignStyle.current == DesignStyle.BOLD
+    val page = if (bold && !LocalLockLook.current.overPhoto) Modifier.sealWatermark() else Modifier
+    BoxWithConstraints(modifier.fillMaxSize().then(page).imePadding()) {
         val compact = maxHeight < 700.dp
         val height = maxHeight
         Column(
@@ -114,7 +128,9 @@ fun PinLayout(
                     else -> Modifier
                 }
                 Column(behind, horizontalAlignment = Alignment.CenterHorizontally) {
-                    val heading = if (look.theme.largeTitle) {
+                    val heading = if (bold) {
+                        MaterialTheme.typography.headlineLarge
+                    } else if (look.theme.largeTitle) {
                         MaterialTheme.typography.headlineMedium
                     } else {
                         MaterialTheme.typography.titleLarge
@@ -127,6 +143,12 @@ fun PinLayout(
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = if (look.overPhoto) 12.dp else 24.dp),
                     )
+                    if (bold) {
+                        Box(
+                            Modifier.padding(vertical = 6.dp).size(width = 40.dp, height = 3.dp)
+                                .clip(CircleShape).background(HirzTheme.colors.accent),
+                        )
+                    }
                     Text(
                         message,
                         style = if (look.overPhoto) body.overPhoto() else body,
@@ -141,7 +163,16 @@ fun PinLayout(
                     )
                 }
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            val colors = HirzTheme.colors
+            val tray = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp)
+            val under = if (bold && !LocalLockLook.current.overPhoto && !typing) {
+                Modifier.fillMaxWidth().shadow(24.dp, tray).clip(tray)
+                    .background(Brush.verticalGradient(listOf(lerp(colors.surface, colors.surfaceHigh, 0.5f), colors.surface)))
+                    .border(1.dp, litRim(colors.isDark), tray)
+            } else {
+                Modifier.fillMaxWidth()
+            }
+            Column(under, horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.height(if (compact) 12.dp else 24.dp))
                 CodeLine(code, onCode, onDone, Modifier.padding(horizontal = 16.dp), enabled, onFocus = { focused = it })
                 if (typing) {

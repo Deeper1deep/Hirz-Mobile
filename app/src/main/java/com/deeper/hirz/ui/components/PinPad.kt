@@ -1,5 +1,15 @@
 package com.deeper.hirz.ui.components
 
+import com.deeper.hirz.ui.theme.DesignStyle
+import com.deeper.hirz.ui.theme.LocalDesignStyle
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import com.deeper.hirz.ui.theme.LocalLockLook
 import com.deeper.hirz.ui.theme.KeyStyle
 import androidx.compose.foundation.background
@@ -93,17 +103,32 @@ fun CodeLine(
     val corner = RoundedCornerShape(look.theme.lineCorner)
     val label = stringResource(R.string.code_field)
     val done = stringResource(R.string.code_done)
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clip(corner)
+    val bold = LocalDesignStyle.current == DesignStyle.BOLD
+    val frame = if (bold) {
+        // Cut into the surface: darker than what it sits on, shaded from the top, edged in brass.
+        val floor = lerp(colors.surface, Color.Black, if (colors.isDark) 0.35f else 0.06f)
+        Modifier.widthIn(max = 280.dp).fillMaxWidth().clip(corner)
+            .background(
+                Brush.verticalGradient(
+                    listOf(lerp(floor, Color.Black, 0.18f).copy(alpha = look.barAlpha), floor.copy(alpha = look.barAlpha)),
+                ),
+            )
+            .border(1.5.dp, colors.accent.copy(alpha = 0.55f * look.barAlpha), corner)
+    } else {
+        Modifier.fillMaxWidth().clip(corner)
             .background(colors.surface.copy(alpha = look.barAlpha))
             .border(1.dp, colors.divider.copy(alpha = look.barAlpha), corner)
-            .padding(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    }
+    Row(modifier.then(frame).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
         // As wide as the send key and its gap, so the code sits in the middle of the bar.
-        Spacer(Modifier.width(52.dp))
+        if (bold) {
+            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_key), null, tint = colors.accentText, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.width(8.dp))
+        } else {
+            Spacer(Modifier.width(52.dp))
+        }
         BasicTextField(
             value = shown,
             onValueChange = { next ->
@@ -240,13 +265,41 @@ private fun Key(
         else -> Modifier.background(colors.surfaceHigh.copy(alpha = look.keyAlpha))
             .then(if (colors.isDark) Modifier else Modifier.border(1.dp, colors.divider.copy(alpha = look.keyAlpha), shape))
     }
+    val bold = LocalDesignStyle.current == DesignStyle.BOLD
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val raised = if (bold && filled) {
+        val top = lerp(colors.surfaceHigh, Color.White, if (colors.isDark) 0.08f else 0f)
+        val bottom = lerp(colors.surfaceHigh, Color.Black, if (colors.isDark) 0.22f else 0.07f)
+        Modifier
+            .graphicsLayer {
+                val press = if (pressed) 0.95f else 1f
+                scaleX = press
+                scaleY = press
+            }
+            // A shadow under a see-through key would show through it.
+            .shadow(if (pressed || look.keyAlpha < 1f) 0.dp else 6.dp, shape)
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    (if (pressed) listOf(bottom, top) else listOf(top, bottom)).map { it.copy(alpha = look.keyAlpha) },
+                ),
+            )
+            .border(1.dp, litRim(colors.isDark), shape)
+    } else {
+        Modifier.clip(shape).then(face)
+    }
     Box(
         Modifier
             .size(keyWidth(size), size)
             .testTag(tag)
-            .clip(shape)
-            .then(face)
-            .clickable(enabled = enabled, role = Role.Button) {
+            .then(raised)
+            .clickable(
+                interactionSource = source,
+                indication = LocalIndication.current,
+                enabled = enabled,
+                role = Role.Button,
+            ) {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
             }

@@ -1,5 +1,9 @@
 package com.deeper.hirz.ui.screens
 
+import com.deeper.hirz.ui.theme.DesignStyle
+import com.deeper.hirz.ui.theme.LocalDesignStyle
+import com.deeper.hirz.ui.components.Seal
+import com.deeper.hirz.ui.components.sealWatermark
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
@@ -68,12 +72,18 @@ fun HomeScreen(
             Modifier.padding(start = PageGutter, end = PageGutter, top = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                painterResource(R.drawable.ic_hirz_mark),
-                contentDescription = null,
-                tint = androidx.compose.ui.graphics.Color.Unspecified,
-                modifier = Modifier.size(36.dp),
-            )
+            if (LocalDesignStyle.current == DesignStyle.BOLD) {
+                Seal(48.dp) {
+                    Icon(painterResource(R.drawable.ic_hirz_mark), null, tint = HirzTheme.colors.accentText, modifier = Modifier.size(30.dp))
+                }
+            } else {
+                Icon(
+                    painterResource(R.drawable.ic_hirz_mark),
+                    contentDescription = null,
+                    tint = androidx.compose.ui.graphics.Color.Unspecified,
+                    modifier = Modifier.size(36.dp),
+                )
+            }
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, color = HirzTheme.colors.text)
         }
@@ -98,7 +108,8 @@ fun HomeScreen(
             raised = true,
             edge = color.copy(alpha = 0.45f),
         ) {
-            Column(Modifier.padding(Space.xl)) {
+            val bold = LocalDesignStyle.current == DesignStyle.BOLD
+            Column((if (bold) Modifier.sealWatermark(0.2f, 0.12f, 0.2f) else Modifier).padding(Space.xl)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     HirzIcon(if (running) R.drawable.ic_shield else R.drawable.ic_warning, tone, 52.dp)
                     Spacer(Modifier.width(14.dp))

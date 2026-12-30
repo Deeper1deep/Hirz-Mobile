@@ -1,5 +1,10 @@
 package com.deeper.hirz.ui.components
 
+import com.deeper.hirz.ui.theme.DesignStyle
+import com.deeper.hirz.ui.theme.LocalDesignStyle
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import android.util.LruCache
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
@@ -166,6 +171,9 @@ fun HirzPage(
                         color = HirzTheme.colors.text,
                         modifier = Modifier.semantics { heading() },
                     )
+                    if (LocalDesignStyle.current == DesignStyle.BOLD) {
+                        Box(Modifier.padding(top = Space.xs).size(width = 48.dp, height = 3.dp).clip(CircleShape).background(HirzTheme.colors.accent))
+                    }
                     if (subtitle != null) {
                         Text(
                             subtitle,
@@ -193,10 +201,14 @@ fun SectionTitle(text: String, action: String? = null, onAction: () -> Unit = {}
         Modifier.fillMaxWidth().padding(start = PageGutter + 4.dp, end = PageGutter - 4.dp, top = Space.xl, bottom = Space.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val bold = LocalDesignStyle.current == DesignStyle.BOLD
+        if (bold) {
+            Box(Modifier.padding(end = Space.sm).size(width = 4.dp, height = 18.dp).clip(CircleShape).background(HirzTheme.colors.accent))
+        }
         Text(
             text,
-            style = MaterialTheme.typography.labelLarge,
-            color = HirzTheme.colors.textSecondary,
+            style = if (bold) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge,
+            color = if (bold) HirzTheme.colors.text else HirzTheme.colors.textSecondary,
             modifier = Modifier.weight(1f).heightIn(min = 24.dp).semantics { heading() },
         )
         if (action != null) {
@@ -217,6 +229,19 @@ fun HirzSurface(
     content: @Composable () -> Unit,
 ) {
     val colors = HirzTheme.colors
+    if (LocalDesignStyle.current == DesignStyle.BOLD) {
+        // Lit from above and lifted off the page.
+        val top = if (raised) colors.surfaceHigh else lerp(colors.surface, colors.surfaceHigh, 0.55f)
+        Box(
+            modifier
+                .shadow(if (raised) 16.dp else 8.dp, Corner.card)
+                .clip(Corner.card)
+                .background(Brush.verticalGradient(listOf(top, colors.surface)))
+                .border(1.dp, edge?.let { SolidColor(it) } ?: litRim(colors.isDark), Corner.card),
+            propagateMinConstraints = true,
+        ) { content() }
+        return
+    }
     val line = edge ?: if (colors.isDark) null else colors.divider
     Surface(
         modifier = modifier,
@@ -237,10 +262,14 @@ fun HirzCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() 
 @Composable
 fun HirzIcon(@DrawableRes icon: Int, tone: Tone = Tone.NEUTRAL, size: Dp = 40.dp) {
     val color = toneColor(tone)
-    Box(
-        Modifier.size(size).clip(Corner.tile).background(color.copy(alpha = 0.14f)),
-        contentAlignment = Alignment.Center,
-    ) {
+    val face = if (LocalDesignStyle.current == DesignStyle.BOLD) {
+        // A small coin of the same metal as the seal, ringed in its tone.
+        Modifier.size(size).clip(CircleShape).background(color.copy(alpha = 0.16f))
+            .border(1.5.dp, color.copy(alpha = 0.55f), CircleShape)
+    } else {
+        Modifier.size(size).clip(Corner.tile).background(color.copy(alpha = 0.14f))
+    }
+    Box(face, contentAlignment = Alignment.Center) {
         Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(size * 0.55f))
     }
 }

@@ -70,6 +70,16 @@ private val HirzType = Typography(
     labelSmall = style(11, 17, FontWeight.Medium),
 )
 
+// The bold direction: titles far above body text in both size and weight.
+private val BoldType = HirzType.copy(
+    headlineLarge = style(34, 50, FontWeight.SemiBold),
+    headlineMedium = style(28, 42, FontWeight.SemiBold),
+    titleLarge = style(22, 34, FontWeight.SemiBold),
+    titleMedium = style(16, 26, FontWeight.SemiBold),
+    bodyMedium = style(14, 23, FontWeight.Light),
+    bodySmall = style(12, 20, FontWeight.Light),
+)
+
 private val HirzShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
@@ -85,11 +95,16 @@ fun HirzTheme(
     palette: HirzColors? = null,
     content: @Composable () -> Unit,
 ) {
-    val colors = palette ?: if (darkTheme) HirzDarkColors else HirzLightColors
+    val bold = LocalDesignStyle.current == DesignStyle.BOLD
+    val colors = palette ?: when {
+        bold -> if (darkTheme) BrassDarkColors else BrassLightColors
+        darkTheme -> HirzDarkColors
+        else -> HirzLightColors
+    }
     CompositionLocalProvider(LocalHirzColors provides colors) {
         MaterialTheme(
             colorScheme = scheme(colors),
-            typography = HirzType,
+            typography = if (bold) BoldType else HirzType,
             shapes = HirzShapes,
             content = content,
         )
