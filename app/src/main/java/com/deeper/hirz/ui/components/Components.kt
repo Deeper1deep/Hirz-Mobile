@@ -78,11 +78,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.deeper.hirz.R
 import com.deeper.hirz.data.appIcon
+import com.deeper.hirz.ui.theme.Corner
 import com.deeper.hirz.ui.theme.HirzTheme
+import com.deeper.hirz.ui.theme.Space
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val CardShape = RoundedCornerShape(20.dp)
 val PageGutter = 20.dp
 
 enum class Tone { ACCENT, SUCCESS, WARNING, DANGER, NEUTRAL }
@@ -155,13 +156,13 @@ fun HirzPage(
                     Modifier.padding(
                         start = PageGutter,
                         end = PageGutter,
-                        top = if (onBack == null) 20.dp else 4.dp,
-                        bottom = 12.dp,
+                        top = if (onBack == null) Space.xl else Space.xs,
+                        bottom = Space.lg,
                     ),
                 ) {
                     Text(
                         title,
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.headlineLarge,
                         color = HirzTheme.colors.text,
                         modifier = Modifier.semantics { heading() },
                     )
@@ -189,7 +190,7 @@ fun HirzPage(
 @Composable
 fun SectionTitle(text: String, action: String? = null, onAction: () -> Unit = {}) {
     Row(
-        Modifier.fillMaxWidth().padding(start = PageGutter + 4.dp, end = PageGutter - 4.dp, top = 16.dp, bottom = 4.dp),
+        Modifier.fillMaxWidth().padding(start = PageGutter + 4.dp, end = PageGutter - 4.dp, top = Space.xl, bottom = Space.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -204,15 +205,32 @@ fun SectionTitle(text: String, action: String? = null, onAction: () -> Unit = {}
     }
 }
 
+/**
+ * The one card treatment. In the dark a lighter surface is enough to stand off the page;
+ * in the light a hairline does it. [edge] is for the card that reports a state.
+ */
+@Composable
+fun HirzSurface(
+    modifier: Modifier = Modifier,
+    raised: Boolean = false,
+    edge: Color? = null,
+    content: @Composable () -> Unit,
+) {
+    val colors = HirzTheme.colors
+    val line = edge ?: if (colors.isDark) null else colors.divider
+    Surface(
+        modifier = modifier,
+        shape = Corner.card,
+        color = if (raised) colors.surfaceHigh else colors.surface,
+        border = line?.let { BorderStroke(1.dp, it) },
+        content = content,
+    )
+}
+
 @Composable
 fun HirzCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Surface(
-        modifier = modifier.fillMaxWidth().padding(horizontal = PageGutter, vertical = 6.dp),
-        shape = CardShape,
-        color = HirzTheme.colors.surface,
-        border = BorderStroke(1.dp, HirzTheme.colors.divider),
-    ) {
-        Column(Modifier.padding(vertical = 4.dp), content = content)
+    HirzSurface(modifier.fillMaxWidth().padding(horizontal = PageGutter, vertical = Space.xs)) {
+        Column(Modifier.padding(vertical = Space.xs), content = content)
     }
 }
 
@@ -220,7 +238,7 @@ fun HirzCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() 
 fun HirzIcon(@DrawableRes icon: Int, tone: Tone = Tone.NEUTRAL, size: Dp = 40.dp) {
     val color = toneColor(tone)
     Box(
-        Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(color.copy(alpha = 0.13f)),
+        Modifier.size(size).clip(Corner.tile).background(color.copy(alpha = 0.14f)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(size * 0.55f))
@@ -239,12 +257,12 @@ private fun RowBody(
     // With large text a badge or buttons beside the words squeeze them letter by letter.
     val below = stackTrailing && LocalDensity.current.fontScale >= 1.3f
     Row(
-        modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+        modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Space.lg, vertical = Space.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) {
             leading()
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(Space.lg))
         }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = HirzTheme.colors.text)
@@ -375,9 +393,8 @@ fun HirzBanner(
         modifier
             .fillMaxWidth()
             .padding(horizontal = PageGutter, vertical = 6.dp)
-            .clip(CardShape)
-            .background(color.copy(alpha = 0.09f))
-            .border(1.dp, color.copy(alpha = 0.28f), CardShape)
+            .clip(Corner.card)
+            .background(color.copy(alpha = 0.10f))
             .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.Top) {
@@ -408,7 +425,7 @@ fun HirzButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     Button(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(16.dp),
+        shape = Corner.pill,
         colors = ButtonDefaults.buttonColors(
             // Light mode needs the deeper teal for white text to stay readable.
             containerColor = if (HirzTheme.colors.isDark) HirzTheme.colors.accent else HirzTheme.colors.accentText,
@@ -424,7 +441,7 @@ fun HirzButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
 fun HirzOutlineButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     OutlinedButton(
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
+        shape = Corner.pill,
         border = BorderStroke(1.dp, HirzTheme.colors.divider),
         modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
     ) {
@@ -441,11 +458,23 @@ fun EmptyState(
     onAction: () -> Unit = {},
 ) {
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 32.dp),
+        Modifier.fillMaxWidth().padding(horizontal = Space.xxl, vertical = Space.xxl),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        HirzIcon(icon, Tone.ACCENT, 64.dp)
-        Spacer(Modifier.height(16.dp))
+        // The icon in two soft rings, so an empty screen still has a centre.
+        val accent = HirzTheme.colors.accentText
+        Box(
+            Modifier.size(112.dp).clip(CircleShape).background(accent.copy(alpha = 0.06f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier.size(76.dp).clip(CircleShape).background(accent.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(painterResource(icon), contentDescription = null, tint = accent, modifier = Modifier.size(34.dp))
+            }
+        }
+        Spacer(Modifier.height(Space.lg))
         Text(title, style = MaterialTheme.typography.titleMedium, color = HirzTheme.colors.text, textAlign = TextAlign.Center)
         Spacer(Modifier.height(4.dp))
         Text(body, style = MaterialTheme.typography.bodyMedium, color = HirzTheme.colors.textSecondary, textAlign = TextAlign.Center)
@@ -464,9 +493,9 @@ fun SearchField(value: String, onValueChange: (String) -> Unit, placeholder: Str
             .fillMaxWidth()
             .padding(horizontal = PageGutter)
             .heightIn(min = 52.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(Corner.pill)
             .background(colors.surface)
-            .border(1.dp, colors.divider, RoundedCornerShape(16.dp))
+            .border(1.dp, colors.divider, Corner.pill)
             .padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

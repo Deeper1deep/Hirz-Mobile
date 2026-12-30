@@ -27,24 +27,24 @@ data class HirzColors(
 )
 
 val HirzDarkColors = HirzColors(
-    background = Color(0xFF0B1220),
-    surface = Color(0xFF141F30),
-    surfaceHigh = Color(0xFF19263A),
+    background = Color(0xFF0A0F1A),
+    surface = Color(0xFF131C2C),
+    surfaceHigh = Color(0xFF1B2639),
     accent = Color(0xFF36C6B0),
     accentText = Color(0xFF36C6B0),
     onAccent = Color(0xFF04201C),
     secondary = Color(0xFF6C8CFF),
     text = Color(0xFFF4F7FC),
-    textSecondary = Color(0xFF94A3B8),
+    textSecondary = Color(0xFF9AA9C0),
     success = Color(0xFF35C995),
     warning = Color(0xFFF2B65D),
     danger = Color(0xFFF06B75),
-    divider = Color(0xFF263449),
+    divider = Color(0xFF222E44),
     isDark = true,
 )
 
 val HirzLightColors = HirzColors(
-    background = Color(0xFFF5F7FB),
+    background = Color(0xFFF2F5F9),
     surface = Color(0xFFFFFFFF),
     surfaceHigh = Color(0xFFFFFFFF),
     accent = Color(0xFF008F83),
@@ -52,11 +52,11 @@ val HirzLightColors = HirzColors(
     onAccent = Color(0xFFFFFFFF),
     secondary = Color(0xFF4269D9),
     text = Color(0xFF172337),
-    textSecondary = Color(0xFF68778D),
+    textSecondary = Color(0xFF586579),
     success = Color(0xFF127A55),
     warning = Color(0xFF8F5F0A),
     danger = Color(0xFFC03440),
-    divider = Color(0xFFDFE5EF),
+    divider = Color(0xFFE2E8F1),
     isDark = false,
 )
 

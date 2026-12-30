@@ -2,7 +2,6 @@ package com.deeper.hirz.ui.screens
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,10 +13,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -40,6 +37,8 @@ import com.deeper.hirz.ui.components.HirzCard
 import com.deeper.hirz.ui.components.HirzIcon
 import com.deeper.hirz.ui.components.HirzPage
 import com.deeper.hirz.ui.components.HirzRow
+import com.deeper.hirz.ui.components.HirzSurface
+import com.deeper.hirz.ui.theme.Space
 import com.deeper.hirz.ui.components.PageGutter
 import com.deeper.hirz.ui.components.SectionTitle
 import com.deeper.hirz.ui.components.StatusBadge
@@ -94,13 +93,12 @@ fun HomeScreen(
             else -> Tone.ACCENT
         }
         val color = toneColor(tone)
-        Surface(
+        HirzSurface(
             modifier = Modifier.fillMaxWidth().padding(horizontal = PageGutter, vertical = 6.dp).animateContentSize(),
-            shape = RoundedCornerShape(24.dp),
-            color = HirzTheme.colors.surfaceHigh,
-            border = BorderStroke(1.dp, color.copy(alpha = 0.45f)),
+            raised = true,
+            edge = color.copy(alpha = 0.45f),
         ) {
-            Column(Modifier.padding(20.dp)) {
+            Column(Modifier.padding(Space.xl)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     HirzIcon(if (running) R.drawable.ic_shield else R.drawable.ic_warning, tone, 52.dp)
                     Spacer(Modifier.width(14.dp))
@@ -219,12 +217,7 @@ private fun com.deeper.hirz.data.HirzState.hasPinWithoutRecovery() = pinHash != 
 
 @Composable
 private fun QuickAction(@DrawableRes icon: Int, label: Int, modifier: Modifier, onClick: () -> Unit) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
-        color = HirzTheme.colors.surface,
-        border = BorderStroke(1.dp, HirzTheme.colors.divider),
-    ) {
+    HirzSurface(modifier) {
         Column(Modifier.clickable(role = Role.Button, onClick = onClick).heightIn(min = 96.dp).padding(14.dp)) {
             HirzIcon(icon, Tone.ACCENT, 36.dp)
             Spacer(Modifier.height(10.dp))

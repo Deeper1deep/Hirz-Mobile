@@ -26,6 +26,8 @@ import com.deeper.hirz.ui.Session
 import com.deeper.hirz.ui.nav.HirzRoot
 import com.deeper.hirz.ui.screens.*
 import com.deeper.hirz.ui.theme.HirzTheme
+import com.deeper.hirz.ui.theme.LockTheme
+import com.deeper.hirz.ui.components.LockSkin
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Before
 import org.junit.Rule
@@ -192,6 +194,24 @@ abstract class Screens(
     @Test fun lock() = shot("17-lock") { LockContent(store, CHAT, onUnlocked = {}) }
 
     @Test fun about() = shot("18-about") { AboutScreen() }
+
+    @Test fun protection() {
+        fill()
+        shot("19-protection") { ProtectionScreen() }
+    }
+
+    @Test fun looks() = shot("20-looks") { LooksScreen() }
+
+    @Test fun photosEmpty() = shot("21-photos-empty") { PhotosScreen() }
+
+    @Test fun lockNight() = themed("22-lock-night", LockTheme.NIGHT)
+
+    @Test fun lockSand() = themed("23-lock-sand", LockTheme.SAND)
+
+    @Test fun lockEmerald() = themed("24-lock-emerald", LockTheme.EMERALD)
+
+    private fun themed(name: String, theme: LockTheme) =
+        shot(name) { LockSkin(theme, ownsWindow = false) { LockContent(store, CHAT, onUnlocked = {}) } }
 }
 
 @Config(sdk = [34], qualifiers = "ar-rEG-w412dp-h1300dp-xhdpi")

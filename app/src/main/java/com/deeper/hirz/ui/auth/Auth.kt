@@ -5,7 +5,6 @@ import androidx.compose.ui.graphics.Color
 import com.deeper.hirz.ui.components.overPhoto
 import com.deeper.hirz.ui.components.softShade
 import com.deeper.hirz.ui.theme.HirzDarkColors
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import com.deeper.hirz.ui.theme.LocalLockLook
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -63,6 +62,7 @@ import com.deeper.hirz.ui.components.PinPad
 import com.deeper.hirz.ui.components.CodeLine
 import com.deeper.hirz.ui.components.cleanCode
 import com.deeper.hirz.system.Fingerprint
+import com.deeper.hirz.ui.theme.Corner
 import com.deeper.hirz.ui.theme.HirzTheme
 import kotlinx.coroutines.delay
 
@@ -108,7 +108,7 @@ fun PinLayout(
                 val behind = when {
                     look.overPhoto -> Modifier.padding(horizontal = 32.dp).softShade(look.shade).padding(vertical = 4.dp)
                     look.theme.panel -> Modifier.padding(horizontal = 24.dp)
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(Corner.card)
                         .background(HirzTheme.colors.surface.copy(alpha = 0.92f))
                         .padding(vertical = 4.dp)
                     else -> Modifier

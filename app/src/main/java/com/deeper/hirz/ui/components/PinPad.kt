@@ -235,8 +235,10 @@ private fun Key(
     val face = when {
         !filled || style == KeyStyle.FLAT -> Modifier
         style == KeyStyle.RING -> Modifier.border(1.5.dp, colors.accent.copy(alpha = 0.7f * look.keyAlpha), shape)
-        else -> Modifier.background(colors.surface.copy(alpha = look.keyAlpha))
+        style == KeyStyle.SQUARE -> Modifier.background(colors.surface.copy(alpha = look.keyAlpha))
             .border(1.dp, colors.divider.copy(alpha = look.keyAlpha), shape)
+        else -> Modifier.background(colors.surfaceHigh.copy(alpha = look.keyAlpha))
+            .then(if (colors.isDark) Modifier else Modifier.border(1.dp, colors.divider.copy(alpha = look.keyAlpha), shape))
     }
     Box(
         Modifier
