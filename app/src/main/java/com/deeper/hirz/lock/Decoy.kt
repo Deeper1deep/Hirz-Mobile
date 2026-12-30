@@ -57,5 +57,6 @@ object Decoy {
         fingerprintOff = !fingerprintOff
     }
 
-    fun fingerprintAllowed(state: HirzState): Boolean = !(state.decoyEnabled && fingerprintOff)
+    // The corner's switch works with the decoy on or off.
+    fun fingerprintAllowed(): Boolean = !fingerprintOff
 }

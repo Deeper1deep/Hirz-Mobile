@@ -28,6 +28,7 @@ import com.deeper.hirz.lock.Decoy
 import com.deeper.hirz.system.Fingerprint
 import com.deeper.hirz.lock.LockActivity
 import com.deeper.hirz.lock.LockGuard
+import com.deeper.hirz.lock.cornerMarkForTest
 import com.deeper.hirz.ui.AppPrefs
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -141,7 +142,7 @@ class DecoyTest {
         Decoy.toggleFingerprint()
         store.setDecoyEnabled(false)
         assertFalse(Decoy.fingerprintOff)
-        assertTrue(Decoy.fingerprintAllowed(store.current))
+        assertTrue(Decoy.fingerprintAllowed())
         assertEquals(PinResult.ACCEPTED, enter("1234"))
     }
 
@@ -227,11 +228,60 @@ class DecoyTest {
     }
 
     @Test
-    fun theCornerDoesNothingWhenTheFeatureIsOff() {
+    fun theCornerStillSwitchesTheFingerprintWithTheDecoyOff() {
+        store.setDecoyEnabled(false)
+        val manager = context.getSystemService(BiometricManager::class.java)
+        Shadow.extract<ShadowBiometricManager>(manager).setCanAuthenticate(true)
+        var prompts = 0
+        Fingerprint.show = { _, _, _ -> prompts++ }
+        lockScreen().use {
+            compose.waitForIdle()
+            prompts = 0
+            doubleTapTopLeft()
+            assertTrue(Decoy.fingerprintOff)
+            compose.onNodeWithTag("key-biometric").performClick()
+            compose.waitForIdle()
+            assertEquals(0, prompts)
+        }
+        // The next lock screen does not ask by itself, and the code clears the switch.
+        LockGuard.lockAll()
+        lockScreen().use {
+            compose.waitForIdle()
+            assertEquals(0, prompts)
+            type("1234")
+        }
+        assertFalse(Decoy.fingerprintOff)
+    }
+
+    @Test
+    fun turningTheDecoyOnLeavesTheFingerprintSwitchedOff() {
         store.setDecoyEnabled(false)
         lockScreen().use {
             doubleTapTopLeft()
-            assertFalse(Decoy.fingerprintOff)
+            doubleTapTopRight()
+            assertTrue(store.current.decoyEnabled)
+            assertTrue(Decoy.fingerprintOff)
+        }
+    }
+
+    @Test
+    fun eachCornerMarksWhatItsSwitchIsNowWithoutAddingAnythingToRead() {
+        val marks = mutableListOf<Boolean>()
+        cornerMarkForTest = { marks.add(it) }
+        try {
+            lockScreen().use {
+                compose.waitForIdle()
+                fun tree() = compose.onRoot(useUnmergedTree = true).fetchSemanticsNode().describe()
+                val before = tree()
+                doubleTapTopLeft()
+                doubleTapTopLeft()
+                doubleTapTopRight()
+                doubleTapTopRight()
+                assertEquals(listOf(false, true, false, true), marks)
+                assertEquals(before, tree())
+            }
+        } finally {
+            cornerMarkForTest = null
         }
     }
 

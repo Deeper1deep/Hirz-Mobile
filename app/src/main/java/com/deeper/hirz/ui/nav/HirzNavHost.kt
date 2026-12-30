@@ -112,7 +112,6 @@ fun HirzRoot() {
 private fun Gate() {
     val context = LocalContext.current
     val store = rememberStore()
-    val state by store.state.collectAsState()
     // As on the lock screen: the content is padded, the corner is not.
     Box(Modifier.fillMaxSize()) {
         VerifyPin(
@@ -126,17 +125,15 @@ private fun Gate() {
                 Session.unlock()
             },
             // The decoy and its fingerprint switch work here as on a lock screen, or this
-            // screen would be the way to turn them off. All of it is inert when the decoy is off.
+            // screen would be the way to turn them off.
             check = { pin -> store.checkPin(pin) { Decoy.refuse(store.current) } },
             onInput = { Decoy.input(store.current) },
             fingerprintAllowed = {
-                Decoy.fingerprintAllowed(store.current) &&
+                Decoy.fingerprintAllowed() &&
                     !store.current.duressActive && !Guest.isActive(store.current)
             },
         )
-        if (state.decoyEnabled) {
-            SecretCorner(store, Modifier.align(AbsoluteAlignment.TopLeft))
-        }
+        SecretCorner(store, Modifier.align(AbsoluteAlignment.TopLeft))
         DecoyCorner(store, Modifier.align(AbsoluteAlignment.TopRight))
     }
 }

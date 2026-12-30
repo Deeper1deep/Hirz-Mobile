@@ -10,6 +10,16 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.OnBackPressedCallback
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import com.deeper.hirz.ui.theme.LocalLockLook
+import kotlinx.coroutines.delay
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -186,12 +196,9 @@ class LockActivity : ComponentActivity() {
                                     DeadScreen(onClose = ::leave, onReveal = { revealed = true })
                                 }
                             }
-                            val state by store.state.collectAsState()
                             // Physically left and right in both languages: both are empty here.
                             if (revealed) {
-                                if (state.decoyEnabled) {
-                                    SecretCorner(store, Modifier.align(AbsoluteAlignment.TopLeft))
-                                }
+                                SecretCorner(store, Modifier.align(AbsoluteAlignment.TopLeft))
                                 DecoyCorner(store, Modifier.align(AbsoluteAlignment.TopRight))
                             }
                         }
@@ -371,7 +378,7 @@ fun LockContent(
         autoBiometric = true,
         onInput = { Decoy.input(store.current) },
         fingerprintAllowed = {
-            Decoy.fingerprintAllowed(store.current) && !store.current.duressActive && !faceDown()
+            Decoy.fingerprintAllowed() && !store.current.duressActive && !faceDown()
         },
     )
 }
@@ -391,13 +398,15 @@ private fun BlackScreen() {
 }
 
 /**
- * The top-left corner: a double tap switches the fingerprint off or back on.
+ * The top-left corner: a double tap switches the fingerprint off or back on until the next
+ * unlock, with the decoy on or off.
  */
 @Composable
 internal fun SecretCorner(store: HirzStore, modifier: Modifier) {
     HiddenCorner(modifier, WindowInsetsSides.Left) {
         Decoy.input(store.current)
         Decoy.toggleFingerprint()
+        !Decoy.fingerprintOff
     }
 }
 
@@ -409,25 +418,44 @@ internal fun SecretCorner(store: HirzStore, modifier: Modifier) {
 internal fun DecoyCorner(store: HirzStore, modifier: Modifier) {
     HiddenCorner(modifier, WindowInsetsSides.Right) {
         store.setDecoyEnabled(!store.current.decoyEnabled)
+        store.current.decoyEnabled
     }
 }
 
+/** Lets a test see which mark a corner showed. */
+@androidx.annotation.VisibleForTesting
+internal var cornerMarkForTest: ((Boolean) -> Unit)? = null
+
 /**
- * An unmarked area in a top corner of the window that answers a double tap with a tick.
- * It draws nothing and has no semantics, so accessibility services cannot find it.
+ * An unmarked area in a top corner of the window that answers a double tap with a haptic
+ * tick and a small mark that fades: a tick when the corner's switch is now on, a dash when
+ * it is off. No words, so it names nothing to anyone else, and no semantics, so
+ * accessibility services cannot find it.
  *
  * The status bar takes the touches that land on it, so the area runs from the corner to
  * [SECRET_CORNER] below and beside the bars, where the app does receive them.
  */
 @Composable
-private fun HiddenCorner(modifier: Modifier, side: WindowInsetsSides, onDoubleTap: () -> Unit) {
+private fun HiddenCorner(modifier: Modifier, side: WindowInsetsSides, onDoubleTap: () -> Boolean) {
     val view = LocalView.current
     val action by rememberUpdatedState(onDoubleTap)
+    var on by remember { mutableStateOf(true) }
+    var taps by remember { mutableIntStateOf(0) }
+    val shown = remember { Animatable(0f) }
+    LaunchedEffect(taps) {
+        if (taps == 0) return@LaunchedEffect
+        shown.snapTo(1f)
+        delay(900)
+        shown.animateTo(0f, tween(600))
+    }
+    val ink = if (LocalLockLook.current.overPhoto) Color.White else HirzTheme.colors.text
     Box(
         modifier.pointerInput(Unit) {
             detectTapGestures(
                 onDoubleTap = {
-                    action()
+                    on = action()
+                    taps++
+                    cornerMarkForTest?.invoke(on)
                     // The system skips this when touch feedback is off. No permission is needed.
                     view.performHapticFeedback(
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
@@ -441,11 +469,28 @@ private fun HiddenCorner(modifier: Modifier, side: WindowInsetsSides, onDoubleTa
         }
             // After the gesture, so the bars' own height and width are part of the target.
             .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top + side))
-            .size(SECRET_CORNER),
+            .size(SECRET_CORNER)
+            .drawBehind { if (shown.value > 0f) cornerMark(on, ink, shown.value) },
     )
 }
 
 private val SECRET_CORNER = 64.dp
+
+private fun DrawScope.cornerMark(on: Boolean, ink: Color, alpha: Float) {
+    val unit = 1.dp.toPx()
+    fun at(x: Float, y: Float) = Offset(center.x + x * unit, center.y + y * unit)
+    val lines = if (on) {
+        listOf(at(-7f, 0f) to at(-2f, 5f), at(-2f, 5f) to at(7f, -5f))
+    } else {
+        listOf(at(-7f, 0f) to at(7f, 0f))
+    }
+    // A dark edge first, so the mark also reads over a pale photo.
+    listOf(Color.Black.copy(alpha = 0.35f) to 5f, ink to 2.5f).forEach { (colour, width) ->
+        lines.forEach { (from, to) ->
+            drawLine(colour.copy(alpha = colour.alpha * alpha), from, to, width * unit, StrokeCap.Round)
+        }
+    }
+}
 
 /**
  * Dead mode: what an intruder sees. Deliberately blank, no branding.

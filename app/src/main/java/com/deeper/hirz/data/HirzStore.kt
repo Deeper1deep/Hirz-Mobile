@@ -628,7 +628,8 @@ class HirzStore private constructor(context: Context) {
 
     fun setDecoyEnabled(value: Boolean): Boolean {
         val saved = update { it.copy(decoyEnabled = value) }
-        if (saved) Decoy.clear()
+        // Turning it on leaves a switched-off fingerprint off.
+        if (saved) if (value) Decoy.restartCount() else Decoy.clear()
         return saved
     }
 
