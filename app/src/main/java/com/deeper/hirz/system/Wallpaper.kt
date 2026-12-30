@@ -20,8 +20,6 @@ object Wallpaper {
 
     const val MAX_SIDE = 1920
 
-    /** Older phones cannot blur on the glass, so they draw a copy this many times smaller. */
-
     private val changes = MutableStateFlow(0)
 
     /** Moves on every change, and on a picture that could not be used. */
