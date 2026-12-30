@@ -1,5 +1,9 @@
 package com.deeper.hirz.ui.auth
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
+import com.deeper.hirz.ui.theme.LocalLockLook
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.Lifecycle
@@ -95,20 +99,36 @@ fun PinLayout(
                     header()
                     Spacer(Modifier.height(16.dp))
                 }
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = HirzTheme.colors.text,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 24.dp),
-                )
-                Text(
-                    message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (error) HirzTheme.colors.danger else HirzTheme.colors.textSecondary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 32.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                )
+                val look = LocalLockLook.current
+                // A panel where the theme has one, and always over a photo.
+                val panel = if (look.theme.panel || look.overPhoto) {
+                    Modifier.padding(horizontal = 24.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(HirzTheme.colors.surface.copy(alpha = 0.92f))
+                        .padding(vertical = 8.dp)
+                } else {
+                    Modifier
+                }
+                Column(panel, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        title,
+                        style = if (look.theme.largeTitle) {
+                            MaterialTheme.typography.headlineMedium
+                        } else {
+                            MaterialTheme.typography.titleLarge
+                        },
+                        color = HirzTheme.colors.text,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 24.dp),
+                    )
+                    Text(
+                        message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (error) HirzTheme.colors.danger else HirzTheme.colors.textSecondary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 32.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.height(if (compact) 12.dp else 24.dp))

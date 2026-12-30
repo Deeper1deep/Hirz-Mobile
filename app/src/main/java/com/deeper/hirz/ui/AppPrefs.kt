@@ -1,5 +1,6 @@
 package com.deeper.hirz.ui
 
+import com.deeper.hirz.ui.theme.LockTheme
 import android.content.res.Resources
 import android.content.Context
 import android.content.res.Configuration
@@ -20,6 +21,7 @@ object AppPrefs {
     private const val THEME = "theme"
     private const val LANGUAGE = "language"
     private const val ONBOARDING = "onboardingStep"
+    private const val LOCK_THEME = "lockTheme"
 
     /** Stored step once onboarding is complete. */
     const val DONE = -1
@@ -45,6 +47,13 @@ object AppPrefs {
 
     fun setLanguage(context: Context, mode: LanguageMode) {
         prefs(context).edit().putInt(LANGUAGE, mode.ordinal).commit()
+    }
+
+    fun lockTheme(context: Context): LockTheme =
+        LockTheme.entries.getOrElse(prefs(context).getInt(LOCK_THEME, 0)) { LockTheme.HIRZ }
+
+    fun setLockTheme(context: Context, theme: LockTheme) {
+        prefs(context).edit().putInt(LOCK_THEME, theme.ordinal).apply()
     }
 
     /** null when onboarding has never been started on this install. */

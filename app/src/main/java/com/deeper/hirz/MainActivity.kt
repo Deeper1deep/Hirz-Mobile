@@ -1,5 +1,11 @@
 package com.deeper.hirz
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import com.deeper.hirz.system.Wallpaper
+import androidx.lifecycle.lifecycleScope
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
 import android.content.Context
 import android.os.Bundle
 import android.view.WindowManager
@@ -21,6 +27,25 @@ import com.deeper.hirz.ui.nav.HirzRoot
 import com.deeper.hirz.ui.theme.HirzTheme
 
 class MainActivity : ComponentActivity() {
+
+    /**
+     * The system's photo picker, which needs no permission. Registered here and not on the
+     * settings screen, so the choice still arrives if the code was asked for on the way back.
+     */
+    private val photoPicker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            val app = applicationContext
+            lifecycleScope.launch(Dispatchers.IO) { Wallpaper.save(app, uri) }
+        }
+    }
+
+    fun pickWallpaper() {
+        Session.beginSystemTrip()
+        val opened = runCatching {
+            photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }.onFailure { CrashGuard.handled(this, "photo picker", it) }.isSuccess
+        if (!opened) Session.onAppResumed()
+    }
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppPrefs.localized(newBase))

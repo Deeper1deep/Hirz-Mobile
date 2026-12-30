@@ -1,5 +1,7 @@
 package com.deeper.hirz.ui.components
 
+import com.deeper.hirz.ui.theme.LocalLockLook
+import com.deeper.hirz.ui.theme.KeyStyle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -87,14 +89,15 @@ fun CodeLine(
     // A change from outside (the pad, or clearing) puts the caret back at the end.
     val shown = if (field.text == code) field else TextFieldValue(code, TextRange(code.length))
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val corner = RoundedCornerShape(LocalLockLook.current.theme.lineCorner)
     val label = stringResource(R.string.code_field)
     val done = stringResource(R.string.code_done)
     Row(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
+            .clip(corner)
             .background(colors.surface)
-            .border(1.dp, colors.divider, RoundedCornerShape(28.dp))
+            .border(1.dp, colors.divider, corner)
             .padding(start = 20.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -154,6 +157,7 @@ fun PinPad(
     onBiometric: (() -> Unit)? = null,
     keySize: Dp = 72.dp,
 ) {
+    val gap = LocalLockLook.current.theme.keyGap
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(
             modifier,
@@ -161,7 +165,7 @@ fun PinPad(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             listOf("123", "456", "789").forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                     row.forEach { digit ->
                         Key(keySize, enabled, onClick = { onDigit(digit.toString()) }, tag = "key-$digit") {
                             KeyLabel(digit.toString(), enabled)
@@ -169,14 +173,14 @@ fun PinPad(
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                 if (onBiometric != null) {
                     val label = stringResource(R.string.lock_biometric)
                     Key(keySize, true, onClick = onBiometric, filled = false, description = label, tag = "key-biometric") {
                         Icon(painterResource(R.drawable.ic_fingerprint), null, tint = HirzTheme.colors.accentText, modifier = Modifier.size(32.dp))
                     }
                 } else {
-                    Spacer(Modifier.size(keySize))
+                    Spacer(Modifier.size(keyWidth(keySize), keySize))
                 }
                 Key(keySize, enabled, onClick = { onDigit("0") }, tag = "key-0") { KeyLabel("0", enabled) }
                 val delete = stringResource(R.string.delete_digit)
@@ -187,6 +191,11 @@ fun PinPad(
         }
     }
 }
+
+/** Square keys are a little wider than they are tall. */
+@Composable
+private fun keyWidth(size: Dp): Dp =
+    if (LocalLockLook.current.theme.keys == KeyStyle.SQUARE) size + 14.dp else size
 
 @Composable
 private fun KeyLabel(text: String, enabled: Boolean) {
@@ -209,12 +218,19 @@ private fun Key(
 ) {
     val colors = HirzTheme.colors
     val haptics = LocalHapticFeedback.current
+    val style = LocalLockLook.current.theme.keys
+    val shape = if (style == KeyStyle.SQUARE) RoundedCornerShape(16.dp) else CircleShape
+    val face = when {
+        !filled || style == KeyStyle.FLAT -> Modifier
+        style == KeyStyle.RING -> Modifier.border(1.5.dp, colors.accent.copy(alpha = 0.7f), shape)
+        else -> Modifier.background(colors.surface).border(1.dp, colors.divider, shape)
+    }
     Box(
         Modifier
-            .size(size)
+            .size(keyWidth(size), size)
             .testTag(tag)
-            .clip(CircleShape)
-            .then(if (filled) Modifier.background(colors.surface).border(1.dp, colors.divider, CircleShape) else Modifier)
+            .clip(shape)
+            .then(face)
             .clickable(enabled = enabled, role = Role.Button) {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()

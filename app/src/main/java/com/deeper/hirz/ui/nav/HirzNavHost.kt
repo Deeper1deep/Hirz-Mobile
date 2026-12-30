@@ -1,5 +1,6 @@
 package com.deeper.hirz.ui.nav
 
+import com.deeper.hirz.ui.screens.LooksScreen
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -232,6 +233,7 @@ fun HirzNavHost(navController: NavHostController = rememberNavController()) {
             composable("protection") { ProtectionScreen(onBack = back, onNavigate = open) }
             composable("guest") { GuestScreen(onBack = back) }
             composable("duress") { DuressScreen(onBack = back) }
+            composable("looks") { LooksScreen(onBack = back) }
             composable("photos") { PhotosScreen(onBack = back) }
             composable("updates") { UpdatesScreen(onBack = back) }
             composable("about") { AboutScreen(onBack = back) }

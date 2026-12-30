@@ -1,5 +1,7 @@
 package com.deeper.hirz.lock
 
+import com.deeper.hirz.ui.components.LockSkin
+import androidx.compose.foundation.layout.BoxScope
 import androidx.lifecycle.Lifecycle
 import android.view.WindowManager
 import android.os.Build
@@ -168,8 +170,8 @@ class LockActivity : ComponentActivity() {
                         BlackScreen()
                     } else {
                         var revealed by remember { mutableStateOf(!store.current.deadMode) }
-                        // The padding is on the content, so the corner below stays at the window's own corner.
-                        Box(Modifier.fillMaxSize().background(HirzTheme.colors.background)) {
+                        // The padding is on the content, so the corners below stay at the window's own.
+                        val body: @Composable BoxScope.() -> Unit = {
                             Box(Modifier.fillMaxSize().systemBarsPadding()) {
                                 if (revealed) {
                                     LockContent(
@@ -192,6 +194,12 @@ class LockActivity : ComponentActivity() {
                                 }
                                 DecoyCorner(store, Modifier.align(AbsoluteAlignment.TopRight))
                             }
+                        }
+                        // The theme and photo are for the code screen only: dead mode stays plain.
+                        if (revealed) {
+                            LockSkin(AppPrefs.lockTheme(this), content = body)
+                        } else {
+                            Box(Modifier.fillMaxSize().background(HirzTheme.colors.background), content = body)
                         }
                     }
                 }

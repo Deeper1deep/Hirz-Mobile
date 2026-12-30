@@ -145,6 +145,12 @@ fun SettingsScreen(modifier: Modifier = Modifier, onNavigate: (String) -> Unit =
                 icon = R.drawable.ic_info,
                 onClick = { picker = Picker.LANGUAGE },
             )
+            HirzRow(
+                title = stringResource(R.string.lockstyle_title),
+                subtitle = stringResource(AppPrefs.lockTheme(context).title),
+                icon = R.drawable.ic_key,
+                onClick = { onNavigate("looks") },
+            )
         }
         SectionTitle(stringResource(R.string.settings_authentication))
         HirzCard {

@@ -1,0 +1,189 @@
+package com.deeper.hirz.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.deeper.hirz.MainActivity
+import com.deeper.hirz.R
+import com.deeper.hirz.system.Wallpaper
+import com.deeper.hirz.ui.AppPrefs
+import com.deeper.hirz.ui.findActivity
+import com.deeper.hirz.ui.components.HirzCard
+import com.deeper.hirz.ui.components.HirzPage
+import com.deeper.hirz.ui.components.HirzRow
+import com.deeper.hirz.ui.components.LockSkin
+import com.deeper.hirz.ui.components.PageGutter
+import com.deeper.hirz.ui.components.SectionTitle
+import com.deeper.hirz.ui.components.Tone
+import com.deeper.hirz.ui.theme.HirzTheme
+import com.deeper.hirz.ui.theme.KeyStyle
+import com.deeper.hirz.ui.theme.LocalLockLook
+import com.deeper.hirz.ui.theme.LockTheme
+
+/** Pick the lock screen's theme from small pictures of each, and the photo behind it. */
+@Composable
+fun LooksScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
+    val context = LocalContext.current
+    var chosen by remember { mutableStateOf(AppPrefs.lockTheme(context)) }
+    val version by Wallpaper.version.collectAsState()
+    val hasPhoto = remember(version) { Wallpaper.exists(context) }
+
+    HirzPage(title = stringResource(R.string.lockstyle_title), modifier = modifier, onBack = onBack) {
+        SectionTitle(stringResource(R.string.lockstyle_themes))
+        LockTheme.entries.chunked(2).forEach { pair ->
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = PageGutter, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                pair.forEach { theme ->
+                    ThemeChoice(
+                        theme,
+                        selected = theme == chosen,
+                        version = version,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        AppPrefs.setLockTheme(context, theme)
+                        chosen = theme
+                    }
+                }
+            }
+        }
+        SectionTitle(stringResource(R.string.lockstyle_background))
+        HirzCard {
+            HirzRow(
+                title = stringResource(R.string.lockstyle_pick),
+                subtitle = stringResource(
+                    if (Wallpaper.lastFailed) R.string.lockstyle_failed else R.string.lockstyle_pick_body,
+                ),
+                icon = R.drawable.ic_apps,
+                tone = if (Wallpaper.lastFailed) Tone.WARNING else Tone.NEUTRAL,
+                onClick = { (context.findActivity() as? MainActivity)?.pickWallpaper() },
+            )
+            if (hasPhoto) {
+                HirzRow(
+                    title = stringResource(R.string.lockstyle_plain),
+                    icon = R.drawable.ic_hidden,
+                    onClick = { Wallpaper.remove(context) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeChoice(
+    theme: LockTheme,
+    selected: Boolean,
+    version: Int,
+    modifier: Modifier,
+    onPick: () -> Unit,
+) {
+    val colors = HirzTheme.colors
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier
+            .testTag("theme-" + theme.name)
+            .clip(shape)
+            .border(if (selected) 3.dp else 1.dp, if (selected) colors.accent else colors.divider, shape)
+            .selectable(selected, role = Role.RadioButton, onClick = onPick)
+            .padding(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(14.dp))) {
+            // Loaded again when the photo changes.
+            key(version) { LockSkin(theme, ownsWindow = false) { Miniature() } }
+        }
+        Text(
+            stringResource(theme.title),
+            style = MaterialTheme.typography.titleSmall,
+            color = colors.text,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+    }
+}
+
+/** The lock screen in small: an icon, a name, the code line and the pad in the theme's shape. */
+@Composable
+private fun Miniature() {
+    val look = LocalLockLook.current
+    val colors = HirzTheme.colors
+    val keys = look.theme.keys
+    val keyShape = if (keys == KeyStyle.SQUARE) RoundedCornerShape(5.dp) else CircleShape
+    Column(
+        Modifier.fillMaxWidth().padding(top = 18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(Modifier.size(26.dp).clip(RoundedCornerShape(8.dp)).background(colors.accent))
+        val title = Modifier.size(if (look.theme.largeTitle) 70.dp else 52.dp, if (look.theme.largeTitle) 9.dp else 7.dp)
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(6.dp))
+                .background(if (look.theme.panel || look.overPhoto) colors.surface else colors.surface.copy(alpha = 0f))
+                .padding(6.dp),
+        ) {
+            Box(title.clip(CircleShape).background(colors.text))
+        }
+        Box(
+            Modifier
+                .size(100.dp, 18.dp)
+                .clip(RoundedCornerShape(look.theme.lineCorner / 2))
+                .background(colors.surface)
+                .border(1.dp, colors.divider, RoundedCornerShape(look.theme.lineCorner / 2)),
+        )
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            listOf("123", "456", "789").forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(look.theme.keyGap / 3)) {
+                    row.forEach { digit ->
+                        val face = when (keys) {
+                            KeyStyle.FLAT -> Modifier
+                            KeyStyle.RING -> Modifier.border(1.dp, colors.accent, keyShape)
+                            else -> Modifier.background(colors.surface).border(1.dp, colors.divider, keyShape)
+                        }
+                        Box(
+                            Modifier
+                                .width(if (keys == KeyStyle.SQUARE) 30.dp else 26.dp)
+                                .height(26.dp)
+                                .clip(keyShape)
+                                .then(face),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(digit.toString(), style = MaterialTheme.typography.labelMedium, color = colors.text)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -306,6 +306,17 @@
     <string name="photos_empty_body">Photos taken after a wrong code appear here.</string>
     <string name="photos_log_title">The last photo was not taken</string>
     <string name="photos_log_body">Tap to share the camera report.</string>
+    <string name="lockstyle_title">Lock screen look</string>
+    <string name="lockstyle_themes">Themes</string>
+    <string name="lockstyle_background">Background</string>
+    <string name="lockstyle_pick">Choose a photo</string>
+    <string name="lockstyle_pick_body">Shown dimmed and blurred behind the lock screen.</string>
+    <string name="lockstyle_plain">Back to the plain background</string>
+    <string name="lockstyle_failed">That picture could not be used.</string>
+    <string name="theme_hirz">Hirz</string>
+    <string name="theme_night">Night</string>
+    <string name="theme_sand">Sand</string>
+    <string name="theme_emerald">Emerald</string>
     <string name="photos_delete_title">Delete this photo?</string>
     <string name="photos_delete_body">It cannot be brought back.</string>
     <string name="face_down_title">Face-down lock</string>

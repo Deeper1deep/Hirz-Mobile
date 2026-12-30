@@ -81,9 +81,11 @@ private val HirzShapes = Shapes(
 @Composable
 fun HirzTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    // A lock screen theme brings its own.
+    palette: HirzColors? = null,
     content: @Composable () -> Unit,
 ) {
-    val colors = if (darkTheme) HirzDarkColors else HirzLightColors
+    val colors = palette ?: if (darkTheme) HirzDarkColors else HirzLightColors
     CompositionLocalProvider(LocalHirzColors provides colors) {
         MaterialTheme(
             colorScheme = scheme(colors),
