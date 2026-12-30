@@ -369,7 +369,7 @@
     <string name="onboarding_incomplete_title">بقيت خطوة</string>
     <string name="onboarding_finish">افتح حِرز</string>
     <string name="accessibility_label">حماية حِرز</string>
-    <string name="accessibility_description">يستخدمها حِرز لمعرفة التطبيق الذي ظهر ليطلب رمزك. لا يقرأ ما على الشاشة أبدًا.</string>
+    <string name="accessibility_description">يستخدمها حِرز لمعرفة التطبيق الذي ظهر ليطلب رمزك، وللعثور على بطاقات التطبيقات في شاشة التطبيقات الأخيرة كي يغطّي معاينات التطبيقات التي قفلتها. لا يقرأ غير ذلك، ولا يحفظ شيئًا ولا يرسله.</string>
     <string name="notification_listener_label">إشعارات حِرز</string>
     <string name="notif_channel_status">حالة الحماية</string>
     <string name="notif_channel_status_body">طريق العودة إلى حِرز عند إخفاء أيقونته.</string>
