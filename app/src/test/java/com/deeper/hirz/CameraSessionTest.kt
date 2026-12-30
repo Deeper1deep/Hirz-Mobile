@@ -3,7 +3,6 @@ package com.deeper.hirz
 import android.Manifest
 import android.app.Application
 import android.content.Context
-import android.graphics.ImageFormat
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.util.Size
@@ -26,6 +25,9 @@ import java.time.Duration
 @Config(sdk = [34, 35])
 class CameraSessionTest {
 
+    /** JPEG as the stream map stores it, which is what its builder wants. */
+    private val BLOB = 0x21
+
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Test
@@ -35,7 +37,7 @@ class CameraSessionTest {
         shadowOf(info).set(CameraCharacteristics.LENS_FACING, CameraCharacteristics.LENS_FACING_FRONT)
         shadowOf(info).set(
             CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP,
-            StreamConfigurationMapBuilder.newBuilder().addOutputSize(ImageFormat.JPEG, Size(640, 480)).build(),
+            StreamConfigurationMapBuilder.newBuilder().addOutputSize(BLOB, Size(640, 480)).build(),
         )
         shadowOf(context.getSystemService(CameraManager::class.java)).addCamera("1", info)
         IntruderCamera.logFile(context).delete()
