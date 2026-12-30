@@ -311,7 +311,7 @@ object IntruderCamera {
             still = null
         }
 
-        private inline fun guarded(name: String, block: () -> Unit) {
+        private fun guarded(name: String, block: () -> Unit) {
             step = name
             try {
                 block()
