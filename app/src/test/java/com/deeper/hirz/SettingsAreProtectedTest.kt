@@ -28,13 +28,13 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34, 35])
 class SettingsAreProtectedTest {
 
-    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val context: android.app.Application = ApplicationProvider.getApplicationContext()
     private val store get() = HirzStore.get(context)
 
     @Before
     fun setUp() {
         store.reset()
-        store.setPin("1234")
+        store.setPin("147258")
         AppPrefs.setOnboardingStep(context, AppPrefs.DONE)
     }
 
