@@ -105,6 +105,29 @@ object RecentsCards {
         return kept
     }
 
+    /** True when the screen holds at least one view shaped like a card, named or not. */
+    fun hasCards(root: Node, width: Int, height: Int): Boolean {
+        fun walk(node: Node): Boolean =
+            isCard(node.box, width, height) || node.children.any(::walk)
+        return walk(root)
+    }
+
+    /**
+     * Which of the names we are looking for appear anywhere on the screen, as package names.
+     * Only our own app names come back out: the screen's own words are never reported.
+     */
+    fun seen(root: Node, names: Map<String, String>): Set<String> {
+        val wanted = names.entries.associate { tidy(it.key) to it.value }
+        val found = LinkedHashSet<String>()
+        fun walk(node: Node) {
+            val owner = owner(node, wanted)
+            if (owner != null) found.add(owner)
+            node.children.forEach(::walk)
+        }
+        walk(root)
+        return found
+    }
+
     /**
      * The shape of the screen for the diagnostic file: view names and the sizes of the big
      * ones. No text or description from the screen is ever included.

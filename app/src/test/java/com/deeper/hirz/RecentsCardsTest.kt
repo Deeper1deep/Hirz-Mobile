@@ -108,3 +108,45 @@ class RecentsCardsTest {
         }
     }
 }
+
+/** The Recents diagnostic has to name a launcher we do not know without quoting the screen. */
+class RecentsDiagnosticTest {
+
+    private val width = 1080
+    private val height = 2400
+    private val full = Box(0, 0, width, height)
+    private val card = Box(40, 300, 1040, 1900)
+
+    private fun node(
+        box: Box,
+        id: String? = null,
+        text: String? = null,
+        description: String? = null,
+        children: Array<Node> = emptyArray(),
+    ) = Node(id, text, description, box, children.toList())
+
+    @Test
+    fun saysWhichOfOurNamesTheScreenCarried() {
+        val root = node(full, "overview_panel", children = arrayOf(
+            node(card, "task", children = arrayOf(node(Box(60, 310, 400, 380), text = "WhatsApp"))),
+            node(card, "task", children = arrayOf(node(Box(60, 1910, 400, 1980), text = "Notes"))),
+        ))
+        val seen = RecentsCards.seen(root, mapOf("WhatsApp" to "com.whatsapp", "Photos" to "com.google.photos"))
+        assertEquals(setOf("com.whatsapp"), seen)
+    }
+
+    @Test
+    fun aScreenWithoutCardsIsNotWorthADump() {
+        val home = node(full, "workspace", children = arrayOf(
+            node(Box(40, 300, 240, 500), "icon", text = "WhatsApp"),
+        ))
+        assertFalse(RecentsCards.hasCards(home, width, height))
+        assertTrue(
+            RecentsCards.hasCards(
+                node(full, "overview_panel", children = arrayOf(node(card, "task"))),
+                width,
+                height,
+            ),
+        )
+    }
+}

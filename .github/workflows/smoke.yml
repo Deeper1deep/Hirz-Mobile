@@ -35,7 +35,7 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew --no-daemon assembleRelease -PversionName="0.1.4" -PversionCode="5"
+        run: ./gradlew --no-daemon assembleRelease -PversionName="0.1.5" -PversionCode="6"
 
       - name: Enable KVM
         run: |

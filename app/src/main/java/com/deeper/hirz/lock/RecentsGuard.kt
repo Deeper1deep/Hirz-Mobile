@@ -88,7 +88,11 @@ class RecentsGuard(private val service: AccessibilityService) {
         if (!reading.isRecents || reading.cards.isEmpty()) {
             // A name was there but the screen did not pass as Recents, or Recents showed no
             // name we know: either way the shape of the screen says why.
-            if (reading.isRecents || reading.cards.isNotEmpty()) dump(front, reading, tree, size)
+            // Nothing was covered. The shape of the screen has to say why, whether it called
+            // itself Recents or not: this is the line that names a launcher we do not know.
+            // The home screen has no cards either, so only a screen with card-shaped views is
+            // worth a dump, or the first three would be spent before he ever opens Recents.
+            if (RecentsCards.hasCards(tree, size.x, size.y)) dump(front, reading, tree, size, labels)
             cover.hide()
             covered = emptyList()
             return
@@ -119,7 +123,13 @@ class RecentsGuard(private val service: AccessibilityService) {
         listening = more
     }
 
-    private fun dump(front: String?, reading: RecentsCards.Reading, tree: RecentsCards.Node, size: Point) {
+    private fun dump(
+        front: String?,
+        reading: RecentsCards.Reading,
+        tree: RecentsCards.Node,
+        size: Point,
+        labels: Map<String, String>,
+    ) {
         val now = SystemClock.elapsedRealtime()
         if (dumps >= MAX_DUMPS || now - lastDump < DUMP_GAP_MS) return
         dumps++
@@ -127,7 +137,8 @@ class RecentsGuard(private val service: AccessibilityService) {
         LockTrace.log(
             service,
             "recents-screen",
-            "$front recents=${reading.isRecents} named=${reading.cards.size} " +
+            "$front recents=${reading.isRecents} named=${reading.cards.size} seen=" +
+                RecentsCards.seen(tree, labels).sorted().joinToString(",").ifEmpty { "none" } + " " +
                 RecentsCards.describe(tree, size.x, size.y),
         )
     }
