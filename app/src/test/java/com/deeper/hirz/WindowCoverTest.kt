@@ -1,0 +1,166 @@
+package com.deeper.hirz
+
+import android.accessibilityservice.AccessibilityService
+import android.graphics.Point
+import android.os.Looper
+import android.view.accessibility.AccessibilityEvent
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ApplicationProvider
+import com.deeper.hirz.data.HirzStore
+import com.deeper.hirz.lock.Decoy
+import com.deeper.hirz.lock.Guest
+import com.deeper.hirz.lock.LockGuard
+import com.deeper.hirz.lock.LockPresence
+import com.deeper.hirz.lock.WindowBox
+import com.deeper.hirz.lock.WindowKind
+import com.deeper.hirz.lock.WindowRecord
+import com.deeper.hirz.service.HirzAccessibilityService
+import java.util.concurrent.TimeUnit
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ServiceController
+import org.robolectric.annotation.Config
+
+/** The service puts covers over locked windows, moves them, and fails closed. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34, 35], qualifiers = "w411dp-h891dp")
+class WindowCoverTest {
+
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private val context: android.app.Application = ApplicationProvider.getApplicationContext()
+    private val bank = "com.example.bank"
+    private val news = "com.example.news"
+    private val screen = Point(411, 891)
+    private val popup = WindowBox(20, 100, 391, 780)
+    private var shown = emptyList<WindowRecord>()
+    private var holds = true
+    private lateinit var controller: ServiceController<HirzAccessibilityService>
+    private val service get() = controller.get()
+
+    @Before
+    fun setUp() {
+        val store = HirzStore.get(context)
+        store.reset()
+        store.setPin("1234")
+        store.setDeadMode(false)
+        store.setLocked(bank, true)
+        LockGuard.lockAll()
+        LockPresence.watcher = null
+        LockPresence.left()
+        Guest.end()
+        Decoy.clear()
+        controller = Robolectric.buildService(HirzAccessibilityService::class.java).create()
+        service.windowSource = { shown }
+        service.screenSource = { screen }
+        service.windowCovers.placed = { _, _ -> holds }
+    }
+
+    @After
+    fun tearDown() {
+        controller.destroy()
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun window(id: Int, app: String?, box: WindowBox) =
+        WindowRecord(id, WindowKind.APPLICATION, app, box, layer = id)
+
+    private fun underneath() = window(1, news, WindowBox(0, 0, 411, 891))
+
+    private fun changed(vararg windows: WindowRecord) {
+        shown = windows.toList()
+        service.onAccessibilityEvent(AccessibilityEvent(AccessibilityEvent.TYPE_WINDOWS_CHANGED))
+    }
+
+    private fun pass(millis: Long) = shadowOf(Looper.getMainLooper()).idleFor(millis, TimeUnit.MILLISECONDS)
+
+    private fun homes() = shadowOf(service).globalActionsPerformed.count { it == AccessibilityService.GLOBAL_ACTION_HOME }
+
+    private fun inset(box: WindowBox) = WindowBox(box.left + 1, box.top + 1, box.right - 1, box.bottom - 1)
+
+    @Test
+    fun aPopUpBehindAnotherAppIsCoveredAndTheCoverFollowsIt() {
+        changed(underneath(), window(2, bank, popup))
+        assertEquals(mapOf(bank to inset(popup)), service.windowCovers.boxes())
+        val moved = WindowBox(0, 50, 300, 700)
+        changed(underneath(), window(2, bank, moved))
+        assertEquals(mapOf(bank to inset(moved)), service.windowCovers.boxes())
+        assertNull(shadowOf(context).nextStartedActivity)
+        changed(underneath())
+        assertTrue(service.windowCovers.boxes().isEmpty())
+    }
+
+    @Test
+    fun anEventFromACoveredPopUpStartsNoFullScreenLock() {
+        shown = listOf(underneath(), window(2, bank, popup))
+        val event = AccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
+        event.packageName = bank
+        service.onAccessibilityEvent(event)
+        assertFalse(service.cover.isUp)
+        assertNull(shadowOf(context).nextStartedActivity)
+        assertTrue(service.windowCovers.isUp)
+    }
+
+    @Test
+    fun theRightCodeOnTheCoverOpensThatWindowAndKeepsItOpen() {
+        changed(underneath(), window(2, bank, popup))
+        "1234".forEach {
+            compose.onNodeWithTag("key-$it").performScrollTo().performClick()
+        }
+        compose.onNodeWithTag("code-done").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertFalse(service.windowCovers.isUp)
+        pass(600_000)
+        changed(underneath(), window(2, bank, WindowBox(0, 50, 300, 700)))
+        assertFalse(service.windowCovers.isUp)
+        assertEquals(0, homes())
+        // Once the window has gone, opening it again asks again.
+        changed(underneath())
+        changed(underneath(), window(2, bank, popup))
+        assertTrue(service.windowCovers.isUp)
+    }
+
+    @Test
+    fun aCoverThatIsNotWhereItShouldBeSendsHomeAndTakesTheWholeScreen() {
+        holds = false
+        changed(underneath(), window(2, bank, popup))
+        pass(600)
+        assertEquals(1, homes())
+        assertEquals(mapOf(bank to WindowBox(0, 0, 411, 891)), service.windowCovers.boxes())
+        changed(underneath())
+        assertTrue(service.windowCovers.isUp)
+    }
+
+    @Test
+    fun aCoverThatKeepsBeingPutBackSendsHome() {
+        repeat(3) {
+            changed(underneath(), window(2, bank, popup))
+            changed(underneath())
+        }
+        assertEquals(0, homes())
+        changed(underneath(), window(2, bank, popup))
+        assertEquals(1, homes())
+    }
+
+    @Test
+    fun aWindowThatStaysUnnamedSendsHome() {
+        changed(underneath(), window(2, null, popup))
+        assertEquals(0, homes())
+        pass(1_000)
+        assertEquals(1, homes())
+    }
+}

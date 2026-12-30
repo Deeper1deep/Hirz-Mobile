@@ -175,40 +175,16 @@ class LockActivity : ComponentActivity() {
             HirzTheme(darkTheme = dark) {
                 // A retarget starts the screen over: no half-typed code carries across.
                 key(targetPackage) {
-                    val settings by store.state.collectAsState()
-                    if (settings.blackScreen && failures >= settings.blackScreenAfter) {
-                        BlackScreen()
-                    } else {
-                        var revealed by remember { mutableStateOf(!store.current.deadMode) }
-                        // The padding is on the content, so the corners below stay at the window's own.
-                        val body: @Composable BoxScope.() -> Unit = {
-                            Box(Modifier.fillMaxSize().systemBarsPadding()) {
-                                if (revealed) {
-                                    LockContent(
-                                        store,
-                                        targetPackage,
-                                        onUnlocked = ::unlock,
-                                        onWrong = ::wrongCode,
-                                        onGuest = ::guestUnlock,
-                                        faceDown = { faceDown.isDown },
-                                    )
-                                } else {
-                                    DeadScreen(onClose = ::leave, onReveal = { revealed = true })
-                                }
-                            }
-                            // Physically left and right in both languages: both are empty here.
-                            if (revealed) {
-                                SecretCorner(store, Modifier.align(AbsoluteAlignment.TopLeft))
-                                DecoyCorner(store, Modifier.align(AbsoluteAlignment.TopRight))
-                            }
-                        }
-                        // The theme and photo are for the code screen only: dead mode stays plain.
-                        if (revealed) {
-                            LockSkin(AppPrefs.lockTheme(this), content = body)
-                        } else {
-                            Box(Modifier.fillMaxSize().background(HirzTheme.colors.background), content = body)
-                        }
-                    }
+                    LockStage(
+                        store,
+                        targetPackage,
+                        failures = { failures },
+                        onUnlocked = ::unlock,
+                        onWrong = ::wrongCode,
+                        onGuest = ::guestUnlock,
+                        onClose = ::leave,
+                        faceDown = { faceDown.isDown },
+                    )
                 }
             }
         }
@@ -348,6 +324,58 @@ class LockActivity : ComponentActivity() {
         if (next.isEmpty() || next == targetPackage) return
         targetPackage = next
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) LockPresence.shown(next)
+    }
+}
+
+/**
+ * Everything on the lock screen: the code pad, the dead screen or the black screen. The
+ * activity shows it full screen, and a cover over a pop-up or split window shows the same.
+ */
+@Composable
+internal fun LockStage(
+    store: HirzStore,
+    packageName: String,
+    failures: () -> Int,
+    onUnlocked: () -> Unit,
+    onWrong: () -> Unit,
+    onGuest: () -> Boolean,
+    onClose: () -> Unit,
+    faceDown: () -> Boolean,
+) {
+    val context = LocalContext.current
+    val settings by store.state.collectAsState()
+    if (settings.blackScreen && failures() >= settings.blackScreenAfter) {
+        BlackScreen()
+        return
+    }
+    var revealed by remember { mutableStateOf(!store.current.deadMode) }
+    // The padding is on the content, so the corners below stay at the window's own.
+    val body: @Composable BoxScope.() -> Unit = {
+        Box(Modifier.fillMaxSize().systemBarsPadding()) {
+            if (revealed) {
+                LockContent(
+                    store,
+                    packageName,
+                    onUnlocked = onUnlocked,
+                    onWrong = onWrong,
+                    onGuest = onGuest,
+                    faceDown = faceDown,
+                )
+            } else {
+                DeadScreen(onClose = onClose, onReveal = { revealed = true })
+            }
+        }
+        // Physically left and right in both languages: both are empty here.
+        if (revealed) {
+            SecretCorner(store, Modifier.align(AbsoluteAlignment.TopLeft))
+            DecoyCorner(store, Modifier.align(AbsoluteAlignment.TopRight))
+        }
+    }
+    // The theme and photo are for the code screen only: dead mode stays plain.
+    if (revealed) {
+        LockSkin(AppPrefs.lockTheme(context), content = body)
+    } else {
+        Box(Modifier.fillMaxSize().background(HirzTheme.colors.background), content = body)
     }
 }
 

@@ -36,11 +36,21 @@ object LockGuard {
         return true
     }
 
+    /**
+     * Apps unlocked on a cover over their own window, for as long as that window stays on
+     * screen. Without it, moving a pop-up after the grace period would ask again mid-use.
+     */
+    val openWindows: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
     fun lockNow(packageName: String) {
         unlockedUntil.remove(packageName)
+        openWindows.remove(packageName)
     }
 
-    fun lockAll() = unlockedUntil.clear()
+    fun lockAll() {
+        unlockedUntil.clear()
+        openWindows.clear()
+    }
 }
 
 /**

@@ -1,0 +1,88 @@
+package com.deeper.hirz.lock
+
+/** Where a window sits, in screen pixels. */
+data class WindowBox(val left: Int, val top: Int, val right: Int, val bottom: Int) {
+    val width: Int get() = right - left
+    val height: Int get() = bottom - top
+    val isEmpty: Boolean get() = width <= 0 || height <= 0
+}
+
+enum class WindowKind { APPLICATION, INPUT_METHOD, SYSTEM, OVERLAY, DIVIDER, OTHER }
+
+/** What Android says about one window. Nothing here comes from what is drawn inside it. */
+data class WindowRecord(
+    val id: Int,
+    val kind: WindowKind,
+    val packageName: String?,
+    val box: WindowBox,
+    val visible: Boolean = true,
+    val pip: Boolean = false,
+    /** Higher is nearer the glass. */
+    val layer: Int = 0,
+    val active: Boolean = false,
+)
+
+data class CoverTarget(val id: Int, val packageName: String, val box: WindowBox)
+
+data class WindowDecision(
+    /** Windows to cover one by one. */
+    val covers: List<CoverTarget> = emptyList(),
+    /** An app filling the screen that needs the ordinary lock screen. */
+    val fullScreen: String? = null,
+    /** Whether that app is also the one in use. */
+    val fullScreenActive: Boolean = false,
+    /** Apps that have a window and none that fills the screen: their covers own them. */
+    val windowed: Set<String> = emptySet(),
+    /** A window that could be a locked app cannot be named or placed. */
+    val unsure: Boolean = false,
+)
+
+object WindowPlan {
+
+    private const val FULL_HEIGHT_PERCENT = 85
+
+    fun fillsScreen(box: WindowBox, screenWidth: Int, screenHeight: Int): Boolean =
+        box.left <= 0 && box.right >= screenWidth && box.height * 100 >= screenHeight * FULL_HEIGHT_PERCENT
+
+    fun decide(
+        windows: List<WindowRecord>,
+        screenWidth: Int,
+        screenHeight: Int,
+        ownPackage: String,
+        needsCover: (String) -> Boolean,
+    ): WindowDecision {
+        val relevant = windows.filter {
+            it.visible && it.packageName != ownPackage &&
+                (it.kind == WindowKind.APPLICATION || it.kind == WindowKind.OTHER ||
+                    (it.kind == WindowKind.SYSTEM && it.packageName != null))
+        }
+        fun full(window: WindowRecord) = !window.pip && fillsScreen(window.box, screenWidth, screenHeight)
+
+        // Of the windows that fill the screen only the nearest one can be seen.
+        val top = relevant.filter(::full).maxByOrNull { it.layer }
+        val covers = ArrayList<CoverTarget>()
+        var unsure = false
+        var fullScreen: WindowRecord? = null
+        for (window in relevant) {
+            val name = window.packageName
+            if (name == null) {
+                if (!window.box.isEmpty && (!full(window) || window === top)) unsure = true
+                continue
+            }
+            if (!needsCover(name)) continue
+            when {
+                window.box.isEmpty -> unsure = true
+                full(window) -> if (window === top) fullScreen = window
+                else -> covers += CoverTarget(window.id, name, window.box)
+            }
+        }
+        val named = relevant.filter { it.packageName != null }.groupBy { it.packageName!! }
+        return WindowDecision(
+            covers = covers,
+            fullScreen = fullScreen?.packageName,
+            fullScreenActive = fullScreen?.active == true,
+            windowed = named.filterValues { list -> list.none(::full) }.keys,
+            unsure = unsure,
+        )
+    }
+}

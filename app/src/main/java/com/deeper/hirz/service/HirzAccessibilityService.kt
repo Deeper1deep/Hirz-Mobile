@@ -13,6 +13,17 @@ import android.os.PowerManager
 import android.os.SystemClock
 import androidx.annotation.VisibleForTesting
 import com.deeper.hirz.lock.LockCover
+import com.deeper.hirz.lock.WindowBox
+import com.deeper.hirz.lock.WindowCovers
+import com.deeper.hirz.lock.WindowKind
+import com.deeper.hirz.lock.WindowPlan
+import com.deeper.hirz.lock.WindowRecord
+import android.content.Context
+import android.graphics.Point
+import android.graphics.Rect
+import android.os.Build
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityWindowInfo
 import com.deeper.hirz.lock.RecentsGuard
 import android.view.accessibility.AccessibilityEvent
 import com.deeper.hirz.data.HirzState
@@ -25,9 +36,9 @@ import com.deeper.hirz.system.CrashGuard
 import com.deeper.hirz.system.LockTrace
 
 /**
- * Watches which app came to the front. If it is locked, Hirz draws its own lock
- * screen over it. Nothing is read from the screen content; only the package
- * name of the window that just changed.
+ * Watches which apps have a window on screen. A locked one that fills the screen gets
+ * Hirz's lock screen; a pop-up, split pane or picture-in-picture window gets a cover of its
+ * own. Nothing is read from the screen content: only each window's kind, app and bounds.
  */
 class HirzAccessibilityService : AccessibilityService() {
 
@@ -35,6 +46,23 @@ class HirzAccessibilityService : AccessibilityService() {
 
     @VisibleForTesting
     internal val cover by lazy { LockCover(this) }
+
+    /** Covers locked pop-up, split and picture-in-picture windows. */
+    @VisibleForTesting
+    internal val windowCovers by lazy { WindowCovers(this) }
+
+    /** The windows on screen, and its size. A test swaps both. */
+    @VisibleForTesting
+    internal var windowSource: () -> List<WindowRecord> = ::readWindows
+
+    @VisibleForTesting
+    internal var screenSource: () -> Point = ::screenSize
+
+    /** Apps the last look found only in windows smaller than the screen. */
+    private var windowed = emptySet<String>()
+    private var unsureLooks = 0
+    private var dismissedAt = -DISMISS_QUIET_MS
+    private val rescan = Runnable { CrashGuard.run(this, "window scan") { scan() } }
 
     /** Covers the Recents previews of locked apps. */
     private val recents by lazy { RecentsGuard(this) }
@@ -66,6 +94,7 @@ class HirzAccessibilityService : AccessibilityService() {
         override fun onDrawn() = cover.remove()
 
         override fun onDismissed() {
+            dismissedAt = SystemClock.elapsedRealtime()
             passedOver = null
             handler.removeCallbacks(recheck)
             cover.remove()
@@ -84,7 +113,15 @@ class HirzAccessibilityService : AccessibilityService() {
     private fun handle(event: AccessibilityEvent?) {
         if (event == null) return
         recents.onEvent(event)
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+            scan()
+            // Bounds are still settling when some of these arrive.
+            handler.removeCallbacks(rescan)
+            handler.postDelayed(rescan, SETTLE_MS)
+            return
+        }
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        scan()
         val packageName = event.packageName?.toString() ?: return
         if (packageName == this.packageName) return
         val at = SystemClock.elapsedRealtime()
@@ -100,7 +137,87 @@ class HirzAccessibilityService : AccessibilityService() {
         }
         val from = lastFront
         lastFront = packageName
+        // Its own windows are covered one by one: no full-screen lock for a pop-up.
+        if (packageName in windowed) return
         guard(packageName, event.className?.toString().orEmpty(), from, at)
+    }
+
+    /**
+     * Looks at every window on screen, not only the one an event named, so a locked window
+     * that is moved, resized or left open behind another app is covered all the same.
+     */
+    private fun scan() {
+        val records = windowSource()
+        // No list at all says nothing. Covers already up stay where they are.
+        if (records.isEmpty()) return
+        val state = HirzStore.get(this).current
+        LockGuard.openWindows.retainAll(records.mapNotNull { it.packageName }.toSet())
+        val size = screenSource()
+        val decision = WindowPlan.decide(records, size.x, size.y, packageName) { needsCover(state, it) }
+        windowed = decision.windowed
+        windowCovers.apply(decision.covers, size.x, size.y)
+
+        // A locked app that fills the screen without having sent an event of its own.
+        val full = decision.fullScreen
+        if (full != null && decision.fullScreenActive && !LockPresence.isShowing(full) &&
+            !(cover.isUp && cover.target == full) &&
+            SystemClock.elapsedRealtime() - dismissedAt >= DISMISS_QUIET_MS
+        ) {
+            guard(full, from = "windows")
+        }
+
+        if (!decision.unsure || CrashGuard.isPaused(this)) {
+            unsureLooks = 0
+        } else if (++unsureLooks < UNSURE_LIMIT) {
+            handler.removeCallbacks(rescan)
+            handler.postDelayed(rescan, UNSURE_MS)
+        } else {
+            unsureLooks = 0
+            LockTrace.log(this, "front", "window that cannot be identified: home")
+            performGlobalAction(GLOBAL_ACTION_HOME)
+        }
+    }
+
+    private fun needsCover(state: HirzState, packageName: String): Boolean {
+        if (!state.isLocked(packageName) || CrashGuard.isPaused(this)) return false
+        if (packageName in HirzState.PROTECTED && AppPrefs.onboardingStep(this) != AppPrefs.DONE) return false
+        val guest = Guest.isActive(state)
+        if (guest && packageName in state.guestApps) return false
+        if (LockGuard.isUnlocked(packageName) || packageName in LockGuard.openWindows) return false
+        return guest || state.duressActive || !Trust.shouldBypass(this, state, packageName)
+    }
+
+    private fun readWindows(): List<WindowRecord> = windows.map { window ->
+        val bounds = Rect()
+        window.getBoundsInScreen(bounds)
+        val kind = when (window.type) {
+            AccessibilityWindowInfo.TYPE_APPLICATION -> WindowKind.APPLICATION
+            AccessibilityWindowInfo.TYPE_INPUT_METHOD -> WindowKind.INPUT_METHOD
+            AccessibilityWindowInfo.TYPE_SYSTEM -> WindowKind.SYSTEM
+            AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY -> WindowKind.OVERLAY
+            AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER -> WindowKind.DIVIDER
+            6 -> WindowKind.OVERLAY // magnification
+            else -> WindowKind.OTHER
+        }
+        WindowRecord(
+            id = window.id,
+            kind = kind,
+            packageName = runCatching { window.root?.packageName?.toString() }.getOrNull(),
+            box = WindowBox(bounds.left, bounds.top, bounds.right, bounds.bottom),
+            pip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && window.isInPictureInPictureMode,
+            layer = window.layer,
+            active = window.isActive || window.isFocused,
+        )
+    }
+
+    private fun screenSize(): Point {
+        val manager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val bounds = manager.maximumWindowMetrics.bounds
+            return Point(bounds.width(), bounds.height())
+        }
+        @Suppress("DEPRECATION")
+        return Point().also { manager.defaultDisplay.getRealSize(it) }
     }
 
     /** Puts the lock screen up over [packageName] if it should have one. */
@@ -189,7 +306,9 @@ class HirzAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         handler.removeCallbacks(recheck)
+        handler.removeCallbacks(rescan)
         cover.remove()
+        windowCovers.clear()
         recents.stop()
         if (LockPresence.watcher === watcher) LockPresence.watcher = null
         CrashGuard.run(this, "service stop") { HirzStore.get(this).flush() }
@@ -198,5 +317,9 @@ class HirzAccessibilityService : AccessibilityService() {
 
     private companion object {
         const val RECHECK_MS = 700L
+        const val SETTLE_MS = 150L
+        const val UNSURE_MS = 300L
+        const val UNSURE_LIMIT = 3
+        const val DISMISS_QUIET_MS = 1_000L
     }
 }
