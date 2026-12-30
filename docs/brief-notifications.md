@@ -42,7 +42,7 @@ Delete the placeholder implementation and all references that exist solely to su
 - Remove replaceThenCancel; replace its use with the direct cancel-then-fallback decision flow.
 - Remove the hirz_hidden notification channel and its creation.
 - Remove notif_channel_hidden, notif_channel_hidden_body, and notif_hidden_text.
-- Remove the NOTIFICATION_HIDDEN activity-log event and its activity_hidden label. Do not log a successful placeholder replacement; there is no replacement.
+- Keep the NOTIFICATION_HIDDEN activity-log event and its activity_hidden label. There is no replacement any more, but the log line stays: it is written when a notification is successfully suppressed, so the app still holds a trace inside its own activity log. Settled by the owner.
 - Remove any stale placeholder notification IDs or package-derived placeholder bookkeeping.
 
 Update the setting copy so it no longer promises to show the app name:
@@ -76,7 +76,7 @@ Arabic resource changes (values-ar/strings.xml)
 - Change notifications_toggle to «إخفاء إشعارات التطبيقات المقفلة».
 - Change notifications_toggle_sub to «إخفاء الإشعارات دون عرض بديل من حِرز».
 - Change access_post_why to «لإشعار الحالة الذي يتيح العودة إلى حِرز عند إخفاء الأيقونة».
-- Delete notif_channel_hidden, notif_channel_hidden_body, notif_hidden_text, and activity_hidden.
+- Delete notif_channel_hidden, notif_channel_hidden_body and notif_hidden_text. Keep activity_hidden, which still labels the suppression entry in the activity log.
 - Remove any other string used only by the hidden-notification placeholder.
 
 Add matching English resources in values/strings.xml.
@@ -90,10 +90,10 @@ Acceptance checklist
 - If cancellation and snoozing both fail, the failure is not recorded as successful suppression.
 - Snoozed notifications may reappear after 15 minutes; if still eligible, they are suppressed again.
 - Successfully cancelled notifications do not return merely because the app is unlocked.
-- showHiddenNotice, replaceThenCancel, hirz_hidden, placeholder-only strings, and NOTIFICATION_HIDDEN logging are removed.
+- showHiddenNotice, replaceThenCancel, hirz_hidden and the placeholder-only strings are removed; the NOTIFICATION_HIDDEN activity-log entry is kept.
 - Setting and accessibility copy accurately describe the new behaviour in Arabic and English.
 - hirz_status still appears only when the launcher icon is hidden and provides a working route back into Hirz.
 - CrashGuard problem notifications remain available for genuine failures; intruder and security alerts are unchanged.
 - Unit tests cover the suppression decision function: eligible notification, each exception, grace period, non-clearable notification, successful cancellation, cancellation failure with snooze fallback, and failure of both actions.
-- Tests verify that no branch posts a placeholder or records NOTIFICATION_HIDDEN.
+- Tests verify that no branch posts a placeholder, and that a successful suppression still writes the NOTIFICATION_HIDDEN activity-log entry.
 - Regression test confirms the hidden-icon status notification still provides a way back into Hirz.
