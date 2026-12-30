@@ -40,6 +40,7 @@ class HirzAccessibilityService : AccessibilityService() {
     private val recheck = Runnable {
         CrashGuard.run(this, "lock recheck") {
             val app = passedOver ?: return@run
+            println("DIAG recheck $app")
             passedOver = null
             // A lock screen started now would wake a phone that has just been switched off.
             if (getSystemService(PowerManager::class.java).isInteractive) guard(app)

@@ -58,6 +58,7 @@ class LockCover(private val service: AccessibilityService) {
                 params.fitInsetsTypes = WindowInsets.Type.navigationBars()
             }
             windows.addView(sheet, params)
+            println("DIAG cover added " + System.identityHashCode(sheet))
             view = sheet
         }
     }
@@ -66,6 +67,7 @@ class LockCover(private val service: AccessibilityService) {
         handler.removeCallbacks(giveUp)
         val sheet = view ?: return
         view = null
+        println("DIAG cover removed " + System.identityHashCode(sheet) + " attached=" + sheet.isAttachedToWindow)
         CrashGuard.run(service, "lock cover removal") { windows.removeView(sheet) }
     }
 
