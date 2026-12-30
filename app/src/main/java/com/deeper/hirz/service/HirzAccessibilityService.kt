@@ -113,12 +113,6 @@ class HirzAccessibilityService : AccessibilityService() {
         val store = HirzStore.get(this)
         val state = store.current
         if (!state.isLocked(packageName)) return
-        // Setting the app up needs the system settings: asking for the code there before the
-        // owner has finished would lock him out of granting the permissions he came for.
-        if (packageName in HirzState.PROTECTED && AppPrefs.onboardingStep(this) != AppPrefs.DONE) {
-            note("setup-in-progress")
-            return
-        }
         // One line per step, into the same file the camera writes to. Nothing here reads
         // the screen: the package, the class Android reported, and the times only.
         fun note(outcome: String) {
@@ -128,6 +122,12 @@ class HirzAccessibilityService : AccessibilityService() {
                 packageName + " " + className + " from=" + (from ?: "-") + " " + outcome +
                     " in " + (SystemClock.elapsedRealtime() - since) + "ms",
             )
+        }
+        // Setting the app up needs the system settings: asking for the code there before the
+        // owner has finished would lock him out of granting the permissions he came for.
+        if (packageName in HirzState.PROTECTED && AppPrefs.onboardingStep(this) != AppPrefs.DONE) {
+            note("setup-in-progress")
+            return
         }
         val guest = Guest.isActive(state)
         if (guest && packageName in state.guestApps) {
