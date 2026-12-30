@@ -32,12 +32,19 @@ import java.util.concurrent.Executor
  * One photo from the front camera, with no preview and no flash, kept in Hirz's private
  * storage. Hirz plays no sound; some phones add a shutter sound of their own.
  *
- * Every way it can fail is written to [logFile], which the photos screen offers to share.
+ * The session is the plainest there is: one JPEG surface and nothing else. If it does not
+ * come back, the camera is closed and opened again with the other way of asking.
+ *
+ * What happened is written to [logFile], which the photos screen offers to share. The lock
+ * writes to the same file (see LockTrace), so nothing here may delete it.
  */
 object IntruderCamera {
 
-    private const val TIMEOUT_MS = 8_000L
-    private const val SETTLE_MS = 700L
+    private const val CONFIGURE_TIMEOUT_MS = 6_000L
+    private const val CAPTURE_TIMEOUT_MS = 6_000L
+    private const val RETRY_WAIT_MS = 1_000L
+    /** With no preview, the first frames can be dark: take a few and keep the last. */
+    private const val FRAMES = 4
     private const val LOG_LIMIT = 16_000
     private val NAME = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss", Locale.US)
 
@@ -48,9 +55,10 @@ object IntruderCamera {
     fun photos(context: Context): List<File> =
         directory(context).listFiles { file -> file.name.endsWith(".jpg") }?.sortedByDescending { it.name }.orEmpty()
 
-    /** Why the last attempts took no photo. Gone once one is saved. */
+    /** The diagnostic file: the camera and the lock both write to it. */
     fun logFile(context: Context) = File(File(context.filesDir, "camera-log"), "intruder-camera.txt")
 
+    @Synchronized
     fun log(context: Context, step: String, detail: String) {
         runCatching {
             val file = logFile(context)
@@ -90,74 +98,92 @@ object IntruderCamera {
     @VisibleForTesting
     internal fun open(context: Context, done: (Boolean) -> Unit) = Shot(context, done).start()
 
-    /** One attempt, from opening the camera to closing it. [done] is called exactly once. */
+    /** The two ways of asking for a session, in the order they are tried. */
+    private enum class Form(val label: String) { LIST("list"), CONFIGURATION("session-configuration") }
+
+    /** One photo, from finding the camera to closing it. [done] is called exactly once. */
     private class Shot(private val context: Context, private val done: (Boolean) -> Unit) {
 
+        private val forms = listOf(
+            Form.LIST,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) Form.CONFIGURATION else Form.LIST,
+        )
         private var thread: HandlerThread? = null
         private lateinit var handler: Handler
+        private lateinit var manager: CameraManager
+        private lateinit var cameraId: String
+        private lateinit var size: Size
+        private var orientation = 0
+
+        /** Counts the attempts, so a late answer from a closed one is ignored. */
+        private var attempt = 0
         private var device: CameraDevice? = null
         private var still: ImageReader? = null
-        private var warmUp: ImageReader? = null
-        private var orientation = 0
-        private var hasFlash = false
+        private var deadline: Runnable? = null
+        private var last: ByteArray? = null
+        private var frames = 0
         private var step = "start"
         private var finished = false
 
-        /** Set once the preview stream has been given up on. */
-        private var jpegOnly = false
-
-        @SuppressLint("MissingPermission") // checked in capture()
         fun start() {
             guarded("find camera") {
-                val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-                val id = manager.cameraIdList.firstOrNull {
-                    manager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) ==
-                        CameraCharacteristics.LENS_FACING_FRONT
-                } ?: return@guarded fail("no front camera")
-                val info = manager.getCameraCharacteristics(id)
+                manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+                val facing = manager.cameraIdList.associateWith {
+                    manager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING)
+                }
+                log(context, "cameras", facing.entries.joinToString(" ") { it.key + "=" + facingName(it.value) })
+                cameraId = facing.entries.firstOrNull { it.value == CameraCharacteristics.LENS_FACING_FRONT }?.key
+                    ?: return@guarded fail("no front camera")
+                val info = manager.getCameraCharacteristics(cameraId)
                 orientation = info.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
-                hasFlash = info.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-                val sizes = info.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
-                    ?: return@guarded fail("the camera lists no stream sizes")
-                val jpeg = sizes.getOutputSizes(ImageFormat.JPEG).orEmpty()
-                val large: Size = jpeg.filter { it.width <= 1920 }.maxByOrNull { it.width * it.height }
+                val jpeg = info.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+                    ?.getOutputSizes(ImageFormat.JPEG).orEmpty()
+                size = jpeg.filter { it.width <= 1920 }.maxByOrNull { it.width * it.height }
                     ?: jpeg.minByOrNull { it.width * it.height }
                     ?: return@guarded fail("the camera offers no JPEG size")
-                val small = sizes.getOutputSizes(ImageFormat.YUV_420_888).orEmpty()
-                    .minByOrNull { it.width * it.height }
-
+                log(
+                    context,
+                    "camera",
+                    "id=$cameraId facing=front level=" +
+                        levelName(info.get(CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL)) +
+                        " orientation=$orientation" +
+                        " pixels=" + info.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE) +
+                        " active=" + info.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE) +
+                        " chosen=$size jpeg=" + jpeg.joinToString(","),
+                )
                 val worker = HandlerThread("hirz-camera").apply { start() }
                 thread = worker
                 handler = Handler(worker.looper)
-                still = ImageReader.newInstance(large.width, large.height, ImageFormat.JPEG, 1).apply {
-                    setOnImageAvailableListener({ save(it) }, handler)
-                }
-                // Stands in for a preview so exposure can settle; its frames are thrown away.
-                warmUp = small?.let { size ->
-                    ImageReader.newInstance(size.width, size.height, ImageFormat.YUV_420_888, 2).apply {
-                        setOnImageAvailableListener({ reader -> runCatching { reader.acquireLatestImage()?.close() } }, handler)
-                    }
-                }
-                jpegOnly = warmUp == null
-                handler.postDelayed({ fail("nothing came back in time") }, TIMEOUT_MS)
+                handler.post { open() }
+            }
+        }
 
-                step = "open camera"
+        @SuppressLint("MissingPermission") // checked in capture()
+        private fun open() {
+            if (finished) return
+            val mine = attempt
+            guarded("open camera") {
+                still = ImageReader.newInstance(size.width, size.height, ImageFormat.JPEG, 2).apply {
+                    setOnImageAvailableListener({ if (mine == attempt) receive(it) }, handler)
+                }
+                within(CONFIGURE_TIMEOUT_MS) { retry("nothing came back in time") }
                 manager.openCamera(
-                    id,
+                    cameraId,
                     object : CameraDevice.StateCallback() {
                         override fun onOpened(camera: CameraDevice) {
+                            if (finished || mine != attempt) return camera.close()
                             device = camera
-                            configure()
+                            configure(camera, mine)
                         }
 
                         override fun onDisconnected(camera: CameraDevice) {
-                            device = camera
-                            fail("the camera was taken away")
+                            camera.close()
+                            if (mine == attempt) retry("the camera was taken away")
                         }
 
                         override fun onError(camera: CameraDevice, error: Int) {
-                            device = camera
-                            fail("camera error $error")
+                            camera.close()
+                            if (mine == attempt) retry("camera error $error")
                         }
                     },
                     handler,
@@ -165,75 +191,54 @@ object IntruderCamera {
             }
         }
 
-        private fun configure() {
-            guarded(if (jpegOnly) "configure JPEG session" else "configure session") {
-                val camera = device ?: return@guarded
-                val surfaces = listOfNotNull(if (jpegOnly) null else warmUp?.surface, still?.surface)
+        private fun configure(camera: CameraDevice, mine: Int) {
+            guarded("create session") {
+                val surface = still!!.surface
                 val callback = object : CameraCaptureSession.StateCallback() {
-                    override fun onConfigured(session: CameraCaptureSession) = onReady(session)
-
-                    override fun onConfigureFailed(session: CameraCaptureSession) =
-                        withoutPreview("the camera refused the streams")
-                }
-                try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                        configureModern(camera, surfaces, callback)
-                    } else {
-                        @Suppress("DEPRECATION")
-                        camera.createCaptureSession(surfaces, callback, handler)
+                    override fun onConfigured(session: CameraCaptureSession) {
+                        if (finished || mine != attempt) return
+                        within(CAPTURE_TIMEOUT_MS) { keepOrRetry("no picture came back") }
+                        takePhoto(session, mine)
                     }
-                } catch (error: Exception) {
-                    withoutPreview(error.toString())
+
+                    override fun onConfigureFailed(session: CameraCaptureSession) {
+                        if (mine == attempt) retry("the camera refused the stream")
+                    }
                 }
+                if (forms[mine] == Form.CONFIGURATION && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    configureWithObject(camera, surface, callback)
+                } else {
+                    @Suppress("DEPRECATION")
+                    camera.createCaptureSession(listOf(surface), callback, handler)
+                }
+                // A timeout from here on means the call returned and the camera never answered.
+                if (step == "create session") step = "wait for session"
             }
         }
 
         @RequiresApi(Build.VERSION_CODES.P)
-        private fun configureModern(
+        private fun configureWithObject(
             camera: CameraDevice,
-            surfaces: List<Surface>,
+            surface: Surface,
             callback: CameraCaptureSession.StateCallback,
         ) {
             camera.createCaptureSession(
                 SessionConfiguration(
                     SessionConfiguration.SESSION_REGULAR,
-                    surfaces.map { OutputConfiguration(it) },
+                    listOf(OutputConfiguration(surface)),
                     Executor { handler.post(it) },
                     callback,
                 ),
             )
         }
 
-        /** The preview only lets exposure settle, so it is the part to give up first. */
-        private fun withoutPreview(reason: String) {
-            if (finished) return
-            if (jpegOnly) return fail(reason)
-            log(context, step, "$reason; trying again with the photo stream only")
-            jpegOnly = true
-            configure()
-        }
-
-        private fun onReady(session: CameraCaptureSession) {
-            if (finished) return
-            if (jpegOnly) return takePhoto(session)
-            step = "preview"
-            try {
-                val preview = session.device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
-                preview.addTarget(warmUp!!.surface)
-                session.setRepeatingRequest(preview.build(), null, handler)
-                handler.postDelayed({ takePhoto(session) }, SETTLE_MS)
-            } catch (error: Exception) {
-                withoutPreview(error.toString())
-            }
-        }
-
-        private fun takePhoto(session: CameraCaptureSession) {
-            if (finished) return
+        private fun takePhoto(session: CameraCaptureSession, mine: Int) {
+            if (finished || mine != attempt) return
             guarded("take photo") {
                 val shot = session.device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE)
                 shot.addTarget(still!!.surface)
-                // Some phones turn down the whole request over a flash they do not have.
-                if (hasFlash) shot.set(CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_OFF)
+                // Exposure on, and never with a flash.
+                shot.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
                 shot.set(CaptureRequest.JPEG_ORIENTATION, orientation)
                 session.capture(
                     shot.build(),
@@ -242,26 +247,68 @@ object IntruderCamera {
                             session: CameraCaptureSession,
                             request: CaptureRequest,
                             failure: CaptureFailure,
-                        ) = fail("the capture failed, reason ${failure.reason}")
+                        ) {
+                            if (mine == attempt) keepOrRetry("the capture failed, reason ${failure.reason}")
+                        }
                     },
                     handler,
                 )
+                pending = session
             }
         }
 
-        private fun save(reader: ImageReader) {
+        private var pending: CameraCaptureSession? = null
+
+        private fun receive(reader: ImageReader) {
             if (finished) return
-            guarded("save photo") {
-                val image = reader.acquireLatestImage() ?: return@guarded fail("an empty picture came back")
+            guarded("read photo") {
+                val image = reader.acquireLatestImage() ?: return@guarded
                 image.use {
                     val buffer = it.planes[0].buffer
-                    val bytes = ByteArray(buffer.remaining()).also { into -> buffer.get(into) }
-                    val folder = directory(context).apply { mkdirs() }
-                    File(folder, fileName(LocalDateTime.now())).writeBytes(bytes)
+                    last = ByteArray(buffer.remaining()).also { into -> buffer.get(into) }
                 }
-                logFile(context).delete()
+                frames++
+                val session = pending
+                if (frames < FRAMES && session != null) takePhoto(session, attempt) else write()
+            }
+        }
+
+        private fun write() {
+            val bytes = last ?: return retry("an empty picture came back")
+            guarded("save photo") {
+                val folder = directory(context).apply { mkdirs() }
+                File(folder, fileName(LocalDateTime.now())).writeBytes(bytes)
+                log(context, "saved", "with the ${forms[attempt].label} form, frames=$frames")
                 finish(true)
             }
+        }
+
+        private fun keepOrRetry(reason: String) = if (last != null) write() else retry(reason)
+
+        private fun within(millis: Long, otherwise: () -> Unit) {
+            deadline?.let(handler::removeCallbacks)
+            deadline = Runnable { if (!finished) otherwise() }.also { handler.postDelayed(it, millis) }
+        }
+
+        /** Closes the camera and, if there is another way to ask, asks that way after a pause. */
+        private fun retry(reason: String) {
+            if (finished) return
+            log(context, step, "${forms[attempt].label} form: $reason")
+            release()
+            attempt++
+            if (attempt >= forms.size) return finish(false)
+            handler.postDelayed({ open() }, RETRY_WAIT_MS)
+        }
+
+        private fun release() {
+            deadline?.let(handler::removeCallbacks)
+            pending = null
+            last = null
+            frames = 0
+            runCatching { device?.close() }.onFailure { log(context, "close", it.toString()) }
+            runCatching { still?.close() }.onFailure { log(context, "close", it.toString()) }
+            device = null
+            still = null
         }
 
         private inline fun guarded(name: String, block: () -> Unit) {
@@ -269,10 +316,11 @@ object IntruderCamera {
             try {
                 block()
             } catch (error: Throwable) {
-                fail(error.toString())
+                if (thread == null || !::size.isInitialized) fail(error.toString()) else retry(error.toString())
             }
         }
 
+        /** Something no second attempt would change. */
         private fun fail(reason: String) {
             if (finished) return
             log(context, step, reason)
@@ -282,11 +330,23 @@ object IntruderCamera {
         private fun finish(saved: Boolean) {
             if (finished) return
             finished = true
-            runCatching { device?.close() }.onFailure { log(context, "close", it.toString()) }
-            runCatching { still?.close() }.onFailure { log(context, "close", it.toString()) }
-            runCatching { warmUp?.close() }.onFailure { log(context, "close", it.toString()) }
+            if (thread != null) release()
             thread?.quitSafely()
             done(saved)
+        }
+
+        private fun facingName(value: Int?) = when (value) {
+            CameraCharacteristics.LENS_FACING_FRONT -> "front"
+            CameraCharacteristics.LENS_FACING_BACK -> "back"
+            else -> "other($value)"
+        }
+
+        private fun levelName(value: Int?) = when (value) {
+            CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_LEGACY -> "LEGACY"
+            CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_LIMITED -> "LIMITED"
+            CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_FULL -> "FULL"
+            CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_3 -> "LEVEL_3"
+            else -> "other($value)"
         }
     }
 }

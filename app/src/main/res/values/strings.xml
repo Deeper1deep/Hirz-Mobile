@@ -304,8 +304,8 @@
     <string name="photos_title">Intruder photos</string>
     <string name="photos_empty_title">No photos</string>
     <string name="photos_empty_body">Photos taken after a wrong code appear here.</string>
-    <string name="photos_log_title">The last photo was not taken</string>
-    <string name="photos_log_body">Tap to share the camera report.</string>
+    <string name="photos_log_title">Diagnostic report</string>
+    <string name="photos_log_body">Tap to share what the camera and the lock recorded.</string>
     <string name="lockstyle_title">Lock screen look</string>
     <string name="lockstyle_themes">Themes</string>
     <string name="lockstyle_background">Background</string>
