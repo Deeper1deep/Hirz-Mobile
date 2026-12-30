@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
@@ -184,9 +185,12 @@ class LockActivity : ComponentActivity() {
                                 }
                             }
                             val state by store.state.collectAsState()
-                            if (revealed && state.decoyEnabled) {
-                                // Physically top left in both languages: it is empty in this layout.
-                                SecretCorner(store, Modifier.align(AbsoluteAlignment.TopLeft))
+                            // Physically left and right in both languages: both are empty here.
+                            if (revealed) {
+                                if (state.decoyEnabled) {
+                                    SecretCorner(store, Modifier.align(AbsoluteAlignment.TopLeft))
+                                }
+                                DecoyCorner(store, Modifier.align(AbsoluteAlignment.TopRight))
                             }
                         }
                     }
@@ -356,6 +360,7 @@ fun LockContent(
         check = { pin -> store.checkPin(pin, lockScreen = true) { Decoy.refuse(store.current) } },
         onGuest = onGuest,
         onDuress = { Duress.start(context) },
+        autoBiometric = true,
         onInput = { Decoy.input(store.current) },
         fingerprintAllowed = {
             Decoy.fingerprintAllowed(store.current) && !store.current.duressActive && !faceDown()
@@ -378,22 +383,43 @@ private fun BlackScreen() {
 }
 
 /**
- * An unmarked area in the window's top-left corner: a double tap switches the fingerprint
- * off or back on. It draws nothing and has no semantics, so accessibility services cannot
- * find it.
+ * The top-left corner: a double tap switches the fingerprint off or back on.
+ */
+@Composable
+internal fun SecretCorner(store: HirzStore, modifier: Modifier) {
+    HiddenCorner(modifier, WindowInsetsSides.Left) {
+        Decoy.input(store.current)
+        Decoy.toggleFingerprint()
+    }
+}
+
+/**
+ * The top-right corner: a double tap turns the decoy itself on or off. It is the same
+ * saved setting as the switch in settings.
+ */
+@Composable
+internal fun DecoyCorner(store: HirzStore, modifier: Modifier) {
+    HiddenCorner(modifier, WindowInsetsSides.Right) {
+        store.setDecoyEnabled(!store.current.decoyEnabled)
+    }
+}
+
+/**
+ * An unmarked area in a top corner of the window that answers a double tap with a tick.
+ * It draws nothing and has no semantics, so accessibility services cannot find it.
  *
  * The status bar takes the touches that land on it, so the area runs from the corner to
  * [SECRET_CORNER] below and beside the bars, where the app does receive them.
  */
 @Composable
-internal fun SecretCorner(store: HirzStore, modifier: Modifier) {
+private fun HiddenCorner(modifier: Modifier, side: WindowInsetsSides, onDoubleTap: () -> Unit) {
     val view = LocalView.current
+    val action by rememberUpdatedState(onDoubleTap)
     Box(
         modifier.pointerInput(Unit) {
             detectTapGestures(
                 onDoubleTap = {
-                    Decoy.input(store.current)
-                    Decoy.toggleFingerprint()
+                    action()
                     // The system skips this when touch feedback is off. No permission is needed.
                     view.performHapticFeedback(
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
@@ -406,7 +432,7 @@ internal fun SecretCorner(store: HirzStore, modifier: Modifier) {
             )
         }
             // After the gesture, so the bars' own height and width are part of the target.
-            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Left))
+            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top + side))
             .size(SECRET_CORNER),
     )
 }

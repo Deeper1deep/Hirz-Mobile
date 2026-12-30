@@ -242,6 +242,10 @@ class DecoyTest {
         var prompts = 0
         Fingerprint.show = { _, _, _ -> prompts++ }
         lockScreen().use {
+            compose.waitForIdle()
+            // Asked for by itself as the screen appeared.
+            assertEquals(1, prompts)
+            prompts = 0
             doubleTapTopLeft()
             compose.onNodeWithTag("key-biometric").performClick()
             compose.waitForIdle()
@@ -250,6 +254,47 @@ class DecoyTest {
             compose.onNodeWithTag("key-biometric").performClick()
             compose.waitForIdle()
             assertEquals(1, prompts)
+        }
+    }
+
+    private fun doubleTapTopRight() {
+        compose.onRoot().performTouchInput { doubleClick(Offset(width - 10f, 10f)) }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun theOtherCornerTurnsTheDecoyOnAndOffForGood() {
+        lockScreen().use {
+            doubleTapTopRight()
+            assertFalse(store.current.decoyEnabled)
+            assertFalse(HirzStore.newInstance(context).current.decoyEnabled)
+            doubleTapTopRight()
+            assertTrue(store.current.decoyEnabled)
+        }
+    }
+
+    @Test
+    fun theFingerprintIsAskedForOnAppearanceAndAfterEachWrongCodeOnly() {
+        val manager = context.getSystemService(BiometricManager::class.java)
+        Shadow.extract<ShadowBiometricManager>(manager).setCanAuthenticate(true)
+        var prompts = 0
+        Fingerprint.show = { _, cancel, _ ->
+            prompts++
+            // Turned down with its own button.
+            cancel.cancel()
+        }
+        lockScreen().use {
+            compose.waitForIdle()
+            assertEquals(1, prompts)
+            compose.mainClock.advanceTimeBy(5_000)
+            compose.waitForIdle()
+            assertEquals(1, prompts)
+            type("0000")
+            assertEquals(2, prompts)
+            // Switched off in the hidden corner: a wrong code no longer asks.
+            doubleTapTopLeft()
+            type("0000")
+            assertEquals(2, prompts)
         }
     }
 

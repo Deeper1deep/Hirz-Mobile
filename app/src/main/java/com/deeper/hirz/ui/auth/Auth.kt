@@ -1,5 +1,9 @@
 package com.deeper.hirz.ui.auth
 
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.Lifecycle
+import androidx.compose.runtime.rememberUpdatedState
 import android.app.Activity
 import android.os.CancellationSignal
 import androidx.activity.compose.BackHandler
@@ -215,6 +219,8 @@ fun VerifyPin(
     fingerprintAllowed: () -> Boolean = { !store.current.duressActive && !Guest.isActive(store.current) },
     onGuest: () -> Boolean = { false },
     onDuress: () -> Unit = {},
+    // Asks for the finger by itself, as the phone's own lock screen does.
+    autoBiometric: Boolean = false,
 ) {
     val activity = LocalContext.current as? Activity
     var entered by remember { mutableStateOf("") }
@@ -238,9 +244,44 @@ fun VerifyPin(
         return
     }
 
+    val sensor = biometric && activity != null && Fingerprint.available(activity)
+
+    fun askFingerprint() {
+        // When not allowed nothing happens at all.
+        if (activity == null || !fingerprintAllowed()) return
+        prompting?.cancel()
+        val cancel = CancellationSignal()
+        prompting = cancel
+        Fingerprint.prompt(activity, cancel) { if (fingerprintAllowed()) onVerified() }
+    }
+
+    // Once each time the screen comes into view. Turning the prompt down is not such a time,
+    // so it does not come back until the next wrong code.
+    if (autoBiometric && sensor) {
+        val owner = LocalLifecycleOwner.current
+        val ask by rememberUpdatedState(::askFingerprint)
+        DisposableEffect(owner) {
+            var due = false
+            val observer = LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_START -> due = true
+                    Lifecycle.Event.ON_RESUME -> if (due) {
+                        due = false
+                        ask()
+                    }
+                    Lifecycle.Event.ON_STOP -> prompting?.cancel()
+                    else -> Unit
+                }
+            }
+            owner.lifecycle.addObserver(observer)
+            onDispose { owner.lifecycle.removeObserver(observer) }
+        }
+    }
+
     fun showWrong() {
         wrong = true
         lockedFor = store.lockoutRemainingMs()
+        if (autoBiometric && sensor) askFingerprint()
     }
 
     PinLayout(
@@ -255,16 +296,11 @@ fun VerifyPin(
         error = wrong || lockedFor > 0,
         enabled = lockedFor == 0L,
         modifier = modifier,
-        onBiometric = if (biometric && activity != null && Fingerprint.available(activity)) {
+        onBiometric = if (sensor) {
             {
                 onInput()
                 // When not allowed the key stays as it is and does nothing beyond its own tap feedback.
-                if (fingerprintAllowed()) {
-                    prompting?.cancel()
-                    val cancel = CancellationSignal()
-                    prompting = cancel
-                    Fingerprint.prompt(activity, cancel) { if (fingerprintAllowed()) onVerified() }
-                }
+                askFingerprint()
             }
         } else {
             null

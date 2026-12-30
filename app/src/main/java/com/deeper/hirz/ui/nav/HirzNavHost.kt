@@ -44,6 +44,7 @@ import com.deeper.hirz.ui.AppPrefs
 import com.deeper.hirz.ui.Session
 import com.deeper.hirz.ui.auth.VerifyPin
 import com.deeper.hirz.lock.Decoy
+import com.deeper.hirz.lock.DecoyCorner
 import com.deeper.hirz.lock.Guest
 import com.deeper.hirz.lock.SecretCorner
 import com.deeper.hirz.lock.ownerUnlocked
@@ -135,6 +136,7 @@ private fun Gate() {
         if (state.decoyEnabled) {
             SecretCorner(store, Modifier.align(AbsoluteAlignment.TopLeft))
         }
+        DecoyCorner(store, Modifier.align(AbsoluteAlignment.TopRight))
     }
 }
 
