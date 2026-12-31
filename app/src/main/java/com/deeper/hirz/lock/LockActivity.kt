@@ -203,16 +203,21 @@ open class LockActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Shows the lock over the keyguard, and never lights the phone by itself.
+     *
+     * This used to turn the screen on as well. Started again by a window event while
+     * the phone was off, that kept the keyguard up and lit: the display came on every
+     * time a lock screen was started. A lock screen has no business waking the phone,
+     * so only the keyguard part stays. When he switches the phone on, the lock is
+     * already there.
+     */
     private fun showOverKeyguard() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
-            setTurnScreenOn(true)
         } else {
             @Suppress("DEPRECATION")
-            window.addFlags(
-                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
-                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON,
-            )
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
         }
     }
 
