@@ -46,7 +46,7 @@ jobs:
           {
             printf "%s\n" "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>"
             printf "%s\n" "<map>"
-            printf '    <string name="state">{"pinHash":"%s","lockedApps":["com.android.settings"]}</string>\n' "$HASH"
+            printf '    <string name="state">{"pinHash":"%s","lockedApps":["com.android.settings"],"deadMode":false}</string>\n' "$HASH"
             printf "%s\n" "</map>"
           } > hirz.state.xml
           {
