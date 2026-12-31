@@ -124,9 +124,7 @@ def main():
     adb('root')
     adb('wait-for-device', timeout=120)
     time.sleep(4)
-    sh(f'pm clear {PKG}')
     sh(f'cmd locale set-app-locales {PKG} --locales ar')
-    seed()
     sh(f'settings --user 0 put secure enabled_accessibility_services {SERVICE}')
     sh('settings --user 0 put secure accessibility_enabled 1')
     time.sleep(2)
@@ -134,8 +132,7 @@ def main():
     sh('svc power stayon false')
     print('setup: timeout', sh('settings get system screen_off_timeout').strip(),
           '| service', sh('settings get secure enabled_accessibility_services').strip())
-    print('seeded state:', sh(f'cat /data/data/{PKG}/shared_prefs/hirz.state.xml').strip()[:220])
-    print('seeded ui:', sh(f'cat /data/data/{PKG}/shared_prefs/hirz.ui.xml').strip()[:160])
+    print('accessibility:', sh('dumpsys accessibility | grep -iE "Bound services|Enabled services" | head -4').replace('\n', ' | ')[:300])
 
     # 1. The lock activity started by hand, as the picture job starts it.
     print('=== 1: lock activity started by hand ===')
@@ -147,7 +144,7 @@ def main():
     print('am start said:', start.strip().replace('\n', ' | ')[:300])
     time.sleep(5)
     print('top now:', sh('dumpsys activity activities | grep -m1 topResumedActivity').strip()[:140])
-    print('app log:', hirz_log().replace('\n', ' | ')[:600])
+    print('app log:', hirz_log().replace('\n', ' | ')[:900])
     print('trace:', trace().replace('\n', ' | ')[:600])
     print('VERDICT 1:', [sample('case1-at-5s', shoot=False)], end=' then ')
     time.sleep(20)
