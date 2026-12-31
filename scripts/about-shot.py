@@ -54,18 +54,23 @@ def main():
     time.sleep(3)
     sh(f'am force-stop {PKG}')
     sh(f'am start -W -n {PKG}/.MainActivity')
-    time.sleep(6)
+    time.sleep(7)
     xml = dump()
-    for digit in PIN:
-        tap(xml, f'^{digit}\\|', scrolls=0)
+    if 'تأكيد الرمز' in xml or 'الرمز' in xml:
+        for digit in PIN:
+            tap(xml, f'^{digit}\\|', scrolls=0)
+            xml = dump()
+        tap(xml, 'تأكيد الرمز', scrolls=0)
+        time.sleep(4)
         xml = dump()
-    tap(xml, 'تأكيد الرمز', scrolls=0)
-    time.sleep(4)
-    if not tap(dump(), 'الأمان'):
-        print('ABOUT: could not reach the security page')
+    print('ABOUT: first screen texts:', re.findall(r'(?:text|content-desc)="([^"]+)"', xml)[:20])
+    if not tap(xml, 'الأمان'):
+        print('ABOUT: could not reach the security page; on screen:',
+              re.findall(r'(?:text|content-desc)="([^"]+)"', dump())[:20])
         return
     if not tap(dump(), 'عن حِرز'):
-        print('ABOUT: could not reach the About page')
+        print('ABOUT: could not reach the About page; on screen:',
+              re.findall(r'(?:text|content-desc)="([^"]+)"', dump())[:20])
         return
     xml = dump()
     texts = re.findall(r'(?:text|content-desc)="([^"]+)"', xml)
