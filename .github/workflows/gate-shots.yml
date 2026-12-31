@@ -77,7 +77,11 @@ jobs:
             adb install -r app/build/outputs/apk/release/app-release.apk
             adb root
             adb wait-for-device
-            sleep 3
+            # A slow emulator raises "isn't responding" dialogs that would sit over every shot.
+            adb shell settings put global hide_error_dialogs 1
+            adb shell svc power stayon true
+            adb shell input keyevent KEYCODE_WAKEUP
+            sleep 5
 
             adb push hirz.state.xml /data/local/tmp/hirz.state.xml
             adb push hirz.ui.xml /data/local/tmp/hirz.ui.xml
@@ -92,10 +96,12 @@ jobs:
             sleep 3
 
             adb shell am start -W -a android.settings.SETTINGS || true
-            sleep 3
+            sleep 5
+            adb shell input keyevent KEYCODE_WAKEUP
             adb shell am start -W -n com.deeper.hirz/com.deeper.hirz.lock.LockGateActivity --es com.deeper.hirz.extra.PACKAGE com.android.settings --eia com.deeper.hirz.extra.BOX 60,420,1020,1780 || true
-            sleep 6
+            sleep 8
             adb exec-out screencap -p > "$GITHUB_WORKSPACE/gate-dialog.png"
+            adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" > "$GITHUB_WORKSPACE/gate-activity.txt" || true
 
             adb shell am start -W -n com.deeper.hirz/com.deeper.hirz.lock.LockActivity --es com.deeper.hirz.extra.PACKAGE com.android.settings || true
             sleep 6
