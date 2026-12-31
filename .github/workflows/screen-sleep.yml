@@ -5,6 +5,8 @@ name: Screen sleep check
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ shots-work ]
 
 permissions:
   contents: read
