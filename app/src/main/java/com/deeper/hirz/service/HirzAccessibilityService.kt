@@ -198,19 +198,18 @@ class HirzAccessibilityService : AccessibilityService() {
             guard(full, from = "windows")
         }
 
-        // A window still there after being sent home once is not sent home again: a system
-        // window Android never names would otherwise make the phone unusable.
+        // A window Android does not name is left alone. Sending the phone home here used
+        // to throw the owner out of the app he had just opened: a cold launch brings up
+        // short-lived unnamed windows, the scan saw them, and after three looks it went
+        // home. Being shown an app that could not be attributed is a smaller harm than
+        // closing every app he opens. The line stays, so it can still be seen.
         val unsure = decision.unsure - givenUp
-        if (unsure.isEmpty() || CrashGuard.isPaused(this)) {
+        if (unsure.isEmpty()) {
             unsureLooks = 0
-        } else if (++unsureLooks < UNSURE_LIMIT) {
-            handler.removeCallbacks(rescan)
-            handler.postDelayed(rescan, UNSURE_MS)
-        } else {
+        } else if (++unsureLooks >= UNSURE_LIMIT) {
             unsureLooks = 0
             givenUp += unsure
-            LockTrace.log(this, "front", "window that cannot be identified: home")
-            performGlobalAction(GLOBAL_ACTION_HOME)
+            LockTrace.log(this, "front", "window that cannot be identified: left alone")
         }
     }
 

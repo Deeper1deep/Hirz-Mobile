@@ -7,6 +7,7 @@ import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
@@ -32,7 +33,24 @@ class LockCover(private val service: AccessibilityService) {
 
     val isUp: Boolean get() = view != null
 
-    private val giveUp = Runnable { if (LockPresence.isShowing(target)) remove() else goHome() }
+    private var waitingSince = 0L
+
+    /**
+     * The lock screen has not drawn yet. If it is still on its way, wait for it instead
+     * of going home: a cold start takes longer than this sheet's first wait, and going
+     * home there closed the app the owner had just opened. A lock screen that never
+     * comes still gives up, so nobody is left behind a black sheet.
+     */
+    private val giveUp = Runnable {
+        val shown = LockPresence.isShowing(target)
+        val coming = LockPresence.isComing(target) &&
+            SystemClock.elapsedRealtime() - waitingSince < MAX_WAIT_MS
+        when {
+            shown -> remove()
+            coming -> startTimer()
+            else -> goHome()
+        }
+    }
 
     @SuppressLint("ClickableViewAccessibility")
     fun show(packageName: String, box: WindowBox? = null) {
@@ -81,11 +99,13 @@ class LockCover(private val service: AccessibilityService) {
 
     private fun startTimer() {
         handler.removeCallbacks(giveUp)
+        if (waitingSince == 0L) waitingSince = SystemClock.elapsedRealtime()
         handler.postDelayed(giveUp, TIMEOUT_MS)
     }
 
     fun remove() {
         handler.removeCallbacks(giveUp)
+        waitingSince = 0L
         val sheet = view ?: return
         view = null
         CrashGuard.run(service, "lock cover removal") { windows.removeView(sheet) }
@@ -102,5 +122,8 @@ class LockCover(private val service: AccessibilityService) {
 
     private companion object {
         const val TIMEOUT_MS = 3_000L
+
+        /** The longest the sheet waits for a lock screen that is on its way. */
+        const val MAX_WAIT_MS = 12_000L
     }
 }

@@ -44,6 +44,13 @@ object LockPresence {
     fun isShowing(packageName: String): Boolean = visible == packageName
 
     /**
+     * True while a lock screen for this app has been asked for and has not arrived yet.
+     * A cold start can take seconds, and going home during that wait is what threw the
+     * owner out of the app he had just opened.
+     */
+    fun isComing(packageName: String): Boolean = requested == packageName && visible == null
+
+    /**
      * Notes a launch and says whether it is a new one. A repeat still launches (the
      * activity is single-top, so it cannot stack) but is not logged a second time.
      */
