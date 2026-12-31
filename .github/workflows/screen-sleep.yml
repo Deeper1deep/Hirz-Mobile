@@ -51,8 +51,8 @@ jobs:
           script: |
             adb install -r gate/sleep/hirz.apk
             python3 scripts/app-pictures.py || true
-            python3 scripts/protected-open.py || true
             python3 scripts/about-shot.py || true
+            python3 scripts/protected-open.py || true
             python3 scripts/screen-sleep.py
 
       - uses: actions/upload-artifact@v4
