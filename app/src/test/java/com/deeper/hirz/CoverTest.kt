@@ -98,6 +98,12 @@ class CoverTest {
         pass(2_000)
         front(bank)
         pass(1_100)
+        // The lock screen has been asked for and has not arrived: the sheet waits for it
+        // rather than closing the app the owner has just opened.
+        assertTrue(service.cover.isUp)
+        assertTrue(shadowOf(service).globalActionsPerformed.isEmpty())
+        pass(13_000)
+        // Waiting is not for ever: a lock screen that never comes still gives up.
         assertFalse(service.cover.isUp)
         assertEquals(1, shadowOf(service).globalActionsPerformed.size)
         pass(10_000)
@@ -115,9 +121,22 @@ class CoverTest {
     }
 
     @Test
+    fun aCoverWaitsForALockScreenThatIsOnItsWay() {
+        front(bank)
+        pass(3_100)
+        assertTrue(service.cover.isUp)
+        assertTrue(shadowOf(service).globalActionsPerformed.isEmpty())
+        LockPresence.shown(bank)
+        LockPresence.drawn()
+        assertFalse(service.cover.isUp)
+    }
+
+    @Test
     fun aCoverWithNoLockScreenBehindItGoesHomeAndComesOff() {
         front(bank)
         pass(3_100)
+        assertTrue(service.cover.isUp)
+        pass(13_000)
         assertFalse(service.cover.isUp)
         assertEquals(
             listOf(AccessibilityService.GLOBAL_ACTION_HOME),

@@ -157,15 +157,16 @@ class WindowCoverTest {
     }
 
     @Test
-    fun aWindowThatStaysUnnamedSendsHome() {
+    fun aWindowThatStaysUnnamedIsLeftAlone() {
         changed(underneath(), window(2, null, popup))
         assertEquals(0, homes())
         pass(1_000)
-        assertEquals(1, homes())
-        // Still there after home: it is left alone, not sent home for ever.
+        // Sending the phone home here closed every app the owner opened: a cold launch
+        // brings up unnamed windows for a moment. It is written down and left alone.
+        assertEquals(0, homes())
         changed(underneath(), window(2, null, popup))
         pass(2_000)
-        assertEquals(1, homes())
+        assertEquals(0, homes())
     }
 
     @Test
