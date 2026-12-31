@@ -52,7 +52,7 @@ top() { sh_ dumpsys activity activities | grep -m1 -i "topResumedActivity" | gre
 dump() { rm -f gate/ui.xml; sh_ uiautomator dump /sdcard/ui.xml >/dev/null; timeout 30 adb pull /sdcard/ui.xml gate/ui.xml >/dev/null; }
 # Taps the centre of the first node whose line matches.
 tap() {
-  at=$(tr '>' '\n' < gate/ui.xml | grep -m1 -E "$1" | grep -oE 'bounds="[^"]+"' | grep -oE '[0-9]+' | tr '\n' ' ')
+  at=$(tr '>' '\n' < gate/ui.xml | grep -m1 -iE "$1" | grep -oE 'bounds="[^"]+"' | grep -oE '[0-9]+' | tr '\n' ' ')
   [ -n "$at" ] || return 1
   read -r left top_ right bottom <<< "$at"
   sh_ input tap $(( (left + right) / 2 )) $(( (top_ + bottom) / 2 ))
