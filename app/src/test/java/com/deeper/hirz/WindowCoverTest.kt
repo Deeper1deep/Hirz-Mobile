@@ -184,6 +184,8 @@ class WindowCoverTest {
         // The installer gate is a dialog: a cover cut to that dialog would shrink the lock
         // screen into a corner of itself, which is what he saw instead of a keypad.
         val installer = "com.android.packageinstaller"
+        // The protected pages are only protected once he has finished setting the app up.
+        com.deeper.hirz.ui.AppPrefs.setOnboardingStep(context, com.deeper.hirz.ui.AppPrefs.DONE)
         changed(underneath(), window(2, installer, WindowBox(20, 300, 391, 600)))
         assertEquals(mapOf(installer to WindowBox(0, 0, 411, 891)), service.windowCovers.boxes())
         assertEquals(0, homes())
