@@ -70,6 +70,20 @@ def open_once(target):
         return
     xml = dump()
     print(f'{target}: lock screen texts:', re.findall(r'(?:text|content-desc)="([^"]+)"', xml)[:16])
+    # The disguise is the first screen: a long press on its title reveals the pad.
+    for node in re.findall(r'<node[^>]*>', xml):
+        label = re.search(r'text="([^"]*)"', node)
+        if label and 'تعذّر فتح هذا' in label.group(1):
+            bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+            if bounds:
+                left, top_y, right, bottom = (int(bounds.group(i)) for i in range(1, 5))
+                x, y = (left + right) // 2, (top_y + bottom) // 2
+                sh(f'input swipe {x} {y} {x} {y} 1200')
+                time.sleep(4)
+                xml = dump()
+                print(f'{target}: texts after the long press:',
+                      re.findall(r'(?:text|content-desc)="([^"]+)"', xml)[:16])
+            break
     for digit in PIN:
         tap_node(xml, f'^{digit}\\|')
         time.sleep(0.4)
