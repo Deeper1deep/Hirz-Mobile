@@ -79,6 +79,8 @@ jobs:
             adb wait-for-device
             # A slow emulator raises "isn't responding" dialogs that would sit over every shot.
             adb shell settings put global hide_error_dialogs 1
+            # The launcher ANRs on a slow emulator and its dialog sits over every shot.
+            adb shell am force-stop com.android.launcher3 || true
             adb shell svc power stayon true
             adb shell input keyevent KEYCODE_WAKEUP
             sleep 5
@@ -97,9 +99,14 @@ jobs:
 
             adb shell am start -W -a android.settings.SETTINGS || true
             sleep 5
+            # If a system dialog is up anyway, tap Wait and go on.
+            adb shell input tap 323 1270 || true
+            sleep 2
             adb shell input keyevent KEYCODE_WAKEUP
             adb shell am start -W -n com.deeper.hirz/com.deeper.hirz.lock.LockGateActivity --es com.deeper.hirz.extra.PACKAGE com.android.settings --eia com.deeper.hirz.extra.BOX 60,420,1020,1780 || true
             sleep 8
+            adb shell input tap 323 1270 || true
+            sleep 2
             adb exec-out screencap -p > "$GITHUB_WORKSPACE/gate-dialog.png"
             adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" > "$GITHUB_WORKSPACE/gate-activity.txt" || true
 
