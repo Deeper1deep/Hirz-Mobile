@@ -57,8 +57,7 @@ def open_once(target):
     sh(f'am force-stop {target}')
     time.sleep(2)
     print(f'--- {target}: before the open, in front:', top())
-    sh(f'am start -W -n {target}/.Settings' if target == 'com.android.settings'
-       else f'am start -W -n {target}/.MainActivity')
+    sh(f'monkey -p {target} -c android.intent.category.LAUNCHER 1')
     seen = []
     for _ in range(12):
         time.sleep(1)
@@ -88,6 +87,11 @@ def main():
     adb('root')
     adb('wait-for-device', timeout=120)
     time.sleep(3)
+    # The lock is raised by the service, so it has to be on before anything is opened.
+    sh(f'settings --user 0 put secure enabled_accessibility_services {PKG}/{PKG}.service.HirzAccessibilityService')
+    sh('settings --user 0 put secure accessibility_enabled 1')
+    time.sleep(3)
+    print('service enabled:', sh('settings get secure enabled_accessibility_services').strip())
     for target in TARGETS:
         open_once(target)
     print('TRACE ' + sh(f'cat /data/data/{PKG}/files/camera-log/intruder-camera.txt 2>/dev/null '
