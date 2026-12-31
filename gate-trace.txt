@@ -1,0 +1,14 @@
+unknown Android SDK built for x86_64, Android 15
+2026-12-31_05-27-48  windows: exempt=none covers=none full=none windowed=com.android.systemui unsure=none | seen: com.android.launcher3 SYSTEM 1080x126@0,2274 layer=2; com.android.systemui SYSTEM 1080x63@0,0 layer=1; com.android.launcher3 APPLICATION 1080x2400@0,0 layer=0 active
+2026-12-31_05-27-52  windows: exempt=none covers=none full=none windowed=com.android.launcher3,com.android.systemui unsure=none | seen: com.android.launcher3 SYSTEM 1080x126@0,2274 layer=1; com.android.systemui SYSTEM 1080x63@0,0 layer=0
+2026-12-31_05-27-52  front: com.android.settings android.widget.FrameLayout from=- cover=up in 21ms
+2026-12-31_05-27-52  front: com.android.settings android.widget.FrameLayout from=- launch=started in 28ms
+2026-12-31_05-27-53  windows: exempt=none covers=none full=none windowed=com.android.launcher3,com.android.systemui unsure=9 | seen: com.android.launcher3 SYSTEM 1080x126@0,2274 layer=2; com.android.systemui SYSTEM 1080x63@0,0 layer=1; ? APPLICATION 1080x2146@0,128 layer=0 active
+2026-12-31_05-27-53  front: com.android.settings com.android.settings.homepage.SettingsHomepageActivity from=com.android.settings cover=up in 255ms
+2026-12-31_05-27-53  front: com.android.settings com.android.settings.homepage.SettingsHomepageActivity from=com.android.settings launch=started in 263ms
+2026-12-31_05-27-53  front: window that cannot be identified: home
+2026-12-31_05-27-53  windows: exempt=none covers=none full=none windowed=com.android.launcher3,com.android.systemui unsure=none | seen: com.deeper.hirz OVERLAY 1080x2272@0,128 layer=2 own; com.android.launcher3 SYSTEM 1080x126@0,2274 layer=1; com.android.systemui SYSTEM 1080x63@0,0 layer=0
+2026-12-31_05-27-53  windows: exempt=none covers=none full=none windowed=com.android.systemui unsure=none | seen: com.deeper.hirz OVERLAY 1080x2272@0,128 layer=3 own; com.android.launcher3 SYSTEM 1080x126@0,2274 layer=2; com.android.systemui SYSTEM 1080x63@0,0 layer=1; com.android.launcher3 APPLICATION 1080x2400@0,0 layer=0 active
+2026-12-31_05-27-54  windows: exempt=none covers=none full=none windowed=com.android.systemui unsure=none | seen: com.android.launcher3 SYSTEM 1080x126@0,2274 layer=2; com.android.systemui SYSTEM 1080x63@0,0 layer=1; com.android.launcher3 APPLICATION 1080x2400@0,0 layer=0 active
+2026-12-31_05-28-00  windows: exempt=none covers=none full=none windowed=com.android.systemui unsure=none | seen: com.android.launcher3 SYSTEM 1080x126@0,2274 layer=2; com.android.systemui SYSTEM 1080x63@0,0 layer=1; com.android.launcher3 APPLICATION 1080x2400@0,0 layer=0
+2026-12-31_05-28-00  windows: exempt=none covers=none full=none windowed=com.android.launcher3,com.android.systemui unsure=none | seen: com.android.launcher3 SYSTEM 1080x126@0,2274 layer=2; com.android.systemui SYSTEM 1080x63@0,0 layer=1; com.deeper.hirz APPLICATION 960x1360@60,420 layer=0 active own

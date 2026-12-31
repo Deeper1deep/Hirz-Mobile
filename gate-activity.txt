@@ -1,0 +1,1 @@
+    topResumedActivity=ActivityRecord{1e07452 u0 com.deeper.hirz/.lock.LockGateActivity t11}
