@@ -44,6 +44,38 @@ object WindowPlan {
     fun fillsScreen(box: WindowBox, screenWidth: Int, screenHeight: Int): Boolean =
         box.left <= 0 && box.right >= screenWidth && box.height * 100 >= screenHeight * FULL_HEIGHT_PERCENT
 
+
+    /**
+     * One line for the diagnostic file: every window the scan saw, and what was decided for
+     * it. Names, shapes and the reason, nothing read from the screen's content. Bounded, so a
+     * phone with many windows cannot flood the file.
+     */
+    fun describe(windows: List<WindowRecord>, decision: WindowDecision, ownPackage: String): String {
+        val seen = windows.take(10).joinToString("; ") { window ->
+            val name = window.packageName ?: "?"
+            val where = "${window.box.width}x${window.box.height}@${window.box.left},${window.box.top}"
+            val marks = buildString {
+                if (!window.visible) append(" hidden")
+                if (window.pip) append(" pip")
+                if (window.active) append(" active")
+                if (name == ownPackage) append(" own")
+            }
+            "$name ${window.kind} $where layer=${window.layer}$marks"
+        }
+        val decided = buildString {
+            append("covers=")
+            append(decision.covers.joinToString(",") { it.packageName + "@" + it.box.left + "," + it.box.top } .ifEmpty { "none" })
+            append(" full=")
+            append(decision.fullScreen ?: "none")
+            if (decision.fullScreenActive) append("(active)")
+            append(" windowed=")
+            append(decision.windowed.joinToString(",").ifEmpty { "none" })
+            append(" unsure=")
+            append(decision.unsure.joinToString(",").ifEmpty { "none" })
+        }
+        return "$decided | seen: $seen"
+    }
+
     fun decide(
         windows: List<WindowRecord>,
         screenWidth: Int,

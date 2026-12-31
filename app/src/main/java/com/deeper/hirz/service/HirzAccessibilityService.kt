@@ -157,6 +157,11 @@ class HirzAccessibilityService : AccessibilityService() {
         val size = screenSource()
         val decision = WindowPlan.decide(records, size.x, size.y, packageName) { needsCover(state, it) }
         windowed = decision.windowed
+        // Every scan leaves one line: what the windows were, and what was decided for them.
+        // This is how a window that never gets covered says why, without asking him to guess.
+        if (LockTrace.quiet(SCAN_LOG_GAP_MS)) {
+            LockTrace.log(this, "windows", WindowPlan.describe(records, decision, packageName))
+        }
         windowCovers.apply(decision.covers, size.x, size.y)
 
         // A locked app that fills the screen without having sent an event of its own.
@@ -323,6 +328,9 @@ class HirzAccessibilityService : AccessibilityService() {
 
     private companion object {
         const val RECHECK_MS = 700L
+
+        /** At most one window-scan line every two seconds: enough to see, not enough to flood. */
+        const val SCAN_LOG_GAP_MS = 2_000L
         const val SETTLE_MS = 150L
         const val UNSURE_MS = 300L
         const val UNSURE_LIMIT = 3
