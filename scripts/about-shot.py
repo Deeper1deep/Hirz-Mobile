@@ -24,8 +24,17 @@ def sh(command, timeout=90):
 
 
 def dump():
-    sh('uiautomator dump /sdcard/ui.xml >/dev/null 2>&1')
-    return sh('cat /sdcard/ui.xml')
+    """The page as it stands, with the emulator's own 'isn't responding' box out of the way."""
+    xml = ''
+    for _ in range(3):
+        sh('uiautomator dump /sdcard/ui.xml >/dev/null 2>&1')
+        xml = sh('cat /sdcard/ui.xml')
+        if "isn't responding" in xml:
+            tap(xml, '^Wait\\|', scrolls=0)
+            time.sleep(2)
+            continue
+        return xml
+    return xml
 
 
 def tap(xml, pattern, scrolls=3):
