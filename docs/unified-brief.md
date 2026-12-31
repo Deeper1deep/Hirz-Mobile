@@ -143,7 +143,7 @@ Location coordinates are invalid.
 
 Mock rejection must occur before distance calculation or trusted-place matching.
 
-Do not fall back to NETWORK/GPS last-known locations after a mock fix is rejected.
+After a mock fix is rejected, do not look for another fix in its place.
 
 User feedback
 
@@ -368,7 +368,7 @@ Confirm the package is currently protected. If not, this trust system is not app
 
 Check trusted Wi-Fi identity and security type. Bypass only if the connected network matches a verified saved access point and its packageNames contains the package.
 
-If Wi-Fi did not authorise bypass, request a fresh precise location. Bypass only if a valid fix is inside a saved place whose packageNames contains the package.
+If Wi-Fi did not authorise bypass, read the last known precise fix (1.3). Bypass only if a valid fix is inside a saved place whose packageNames contains the package.
 
 If neither network nor place authorises bypass, evaluate the existing per-app schedule.
 
@@ -499,9 +499,9 @@ Fix age greater than 2 minutes fails closed.
 
 Accuracy worse than 200m fails closed.
 
-Last-known locations are never used for bypass.
+The fix used is the best of the last known network and GPS fixes, as in 1.3.
 
-Fresh location request timeout is 2 seconds.
+No location request is made for a bypass, so there is no request timeout.
 
 Each evaluation uses the fix it read; no extra cache is introduced.
 
