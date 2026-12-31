@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Open a protected app from cold and see whether the owner lands in it.
+
+The report from his phone: the first open throws him out, and the second one works.
+This walks that path once, slowly, printing what is in front at each step, so the
+answer is either "he lands in the app" or the exact moment he does not.
+
+Run after scripts/app-pictures.py, which sets the app up and locks Chrome.
+"""
+import re
+import subprocess
+import time
+
+PKG = 'com.deeper.hirz'
+TARGET = 'com.android.chrome'
+PIN = '1234'
+
+
+def adb(*args, timeout=90):
+    return subprocess.run(['adb', *args], stdin=subprocess.DEVNULL,
+                          capture_output=True, text=True, timeout=timeout).stdout
+
+
+def sh(command, timeout=90):
+    return adb('shell', command, timeout=timeout)
+
+
+def top():
+    line = sh('dumpsys activity activities | grep -m1 topResumedActivity').strip()
+    found = re.search(r'[a-z][a-z0-9_.]+/[A-Za-z0-9_.]+', line)
+    return found.group(0) if found else line[:80]
+
+
+def dump():
+    sh('uiautomator dump /sdcard/ui.xml >/dev/null 2>&1')
+    return sh('cat /sdcard/ui.xml')
+
+
+def tap_node(xml, pattern):
+    """Taps the centre of the first node whose text or description matches."""
+    for node in re.findall(r'<node[^>]*>', xml):
+        text = re.search(r'text="([^"]*)"', node)
+        desc = re.search(r'content-desc="([^"]*)"', node)
+        label = (text.group(1) if text else '') + '|' + (desc.group(1) if desc else '')
+        if re.search(pattern, label):
+            bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+            if not bounds:
+                continue
+            left, top_y, right, bottom = (int(bounds.group(i)) for i in range(1, 5))
+            x, y = (left + right) // 2, (top_y + bottom) // 2
+            sh(f'input tap {x} {y}')
+            return True
+    return False
+
+
+def main():
+    adb('root')
+    adb('wait-for-device', timeout=120)
+    time.sleep(3)
+    sh(f'am force-stop {TARGET}')
+    time.sleep(2)
+    print('before the open, in front:', top())
+
+    sh(f'am start -W -n {TARGET}/com.google.android.apps.chrome.Main')
+    seen = []
+    for _ in range(10):
+        time.sleep(1)
+        seen.append(top())
+        if any('hirz' in item for item in seen):
+            break
+    print('in front after the cold open, second by second:', seen)
+    print('TRACE ' + sh(f'cat /data/data/{PKG}/files/camera-log/intruder-camera.txt 2>/dev/null '
+                        f'| tail -12').replace('\n', ' | ')[:1200])
+
+    if not any('hirz' in item for item in seen):
+        print('VERDICT: no lock screen appeared for a locked app')
+        return
+
+    xml = dump()
+    print('lock screen texts:', re.findall(r'(?:text|content-desc)="([^"]+)"', xml)[:20])
+    for digit in PIN:
+        tap_node(xml, f'^{digit}\\|')
+        time.sleep(0.4)
+    tap_node(dump(), 'تأكيد الرمز')
+    time.sleep(3)
+    after = top()
+    print('in front after the code:', after)
+    if TARGET in after:
+        print('VERDICT: PASS - opened once, landed in the app')
+    else:
+        print('VERDICT: FAIL - after the code he is not in the app')
+    print('TRACE ' + sh(f'cat /data/data/{PKG}/files/camera-log/intruder-camera.txt 2>/dev/null '
+                        f'| tail -8').replace('\n', ' | ')[:900])
+
+
+main()
