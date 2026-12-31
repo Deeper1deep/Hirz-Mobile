@@ -1,0 +1,134 @@
+name: Gate screenshots
+
+# Visual proof of the protected-page gate: the lock drawn as a dialog over a window, and
+# the full-screen lock it falls back to. Screenshots land on the shots branch and as an
+# artifact. Nothing here ships anything.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Decode the keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/hirz-release.jks"
+          test -s "$RUNNER_TEMP/hirz-release.jks"
+
+      - name: Build the signed release APK
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/hirz-release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Take the screenshots
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            set -x
+            adb install -r app/build/outputs/apk/release/app-release.apk
+            adb root
+            adb wait-for-device
+            sleep 2
+
+            # A code is set and the app is set up, so the pages that can switch Hirz off
+            # are protected. Written straight into the app's own prefs, the same shapes the
+            # app writes: PBKDF2 with a fresh salt, and onboarding finished.
+            HASH=$(python3 - <<'PY'
+import base64, hashlib, os
+salt = os.urandom(16)
+hexd = hashlib.pbkdf2_hmac('sha256', b'147258', salt, 120000, dklen=32).hex()
+print('pbkdf2$120000$' + base64.b64encode(salt).decode() + '$' + hexd)
+PY
+)
+            adb shell "mkdir -p /data/data/com.deeper.hirz/shared_prefs"
+            adb shell "cat > /data/data/com.deeper.hirz/shared_prefs/hirz.state.xml" <<XML
+            <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+            <map>
+                <string name="state">{&quot;pinHash&quot;:&quot;$HASH&quot;,&quot;lockedApps&quot;:[&quot;com.android.settings&quot;]}</string>
+            </map>
+            XML
+            adb shell "cat > /data/data/com.deeper.hirz/shared_prefs/hirz.ui.xml" <<XML
+            <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+            <map>
+                <int name="onboardingStep" value="-1" />
+            </map>
+            XML
+            adb shell "chown \$(stat -c %u:%g /data/data/com.deeper.hirz) /data/data/com.deeper.hirz/shared_prefs/*"
+            adb shell "restorecon -R /data/data/com.deeper.hirz/shared_prefs" || true
+
+            # The lock needs the service running, the same way the phone does.
+            adb shell settings put secure enabled_accessibility_services com.deeper.hirz/com.deeper.hirz.service.HirzAccessibilityService
+            adb shell settings put secure accessibility_enabled 1
+            sleep 3
+
+            # The page behind the gate, then the gate itself over a dialog-sized box.
+            adb shell am start -W -a android.settings.SETTINGS || true
+            sleep 3
+            adb shell am start -W -n com.deeper.hirz/com.deeper.hirz.lock.LockGateActivity \
+              --es com.deeper.hirz.extra.PACKAGE com.android.settings \
+              --eia com.deeper.hirz.extra.BOX 60,420,1020,1780 || true
+            sleep 5
+            adb exec-out screencap -p > "$GITHUB_WORKSPACE/gate-dialog.png"
+
+            # The fallback: the ordinary lock screen, which is what the gate degrades to.
+            adb shell am start -W -n com.deeper.hirz/com.deeper.hirz.lock.LockActivity \
+              --es com.deeper.hirz.extra.PACKAGE com.android.settings || true
+            sleep 5
+            adb exec-out screencap -p > "$GITHUB_WORKSPACE/gate-fallback.png"
+
+            adb shell dumpsys window | head -40 > "$GITHUB_WORKSPACE/gate-windows.txt" || true
+            adb logcat -d -s Hirz:* AndroidRuntime:E > "$GITHUB_WORKSPACE/gate-logcat.txt" || true
+            ls -l "$GITHUB_WORKSPACE"/*.png
+
+      - name: Keep the screenshots
+        if: always()
+        run: |
+          mkdir -p shots
+          cp gate-*.png gate-*.txt shots/ 2>/dev/null || true
+          cd shots
+          git init -q
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -b shots
+          git add .
+          git commit -q -m "Gate screenshots from ${GITHUB_SHA}" || true
+          git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" shots
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gate-screenshots
+          path: gate-*.png
