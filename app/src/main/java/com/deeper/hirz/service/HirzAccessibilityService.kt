@@ -61,9 +61,12 @@ class HirzAccessibilityService : AccessibilityService() {
     /** Apps the last look found only in windows smaller than the screen. */
     private var windowed = emptySet<String>()
     private var unsureLooks = 0
+    private var lastOutcome = ""
     private val givenUp = HashSet<Int>()
     private var dismissedAt = -DISMISS_QUIET_MS
     private val rescan = Runnable { CrashGuard.run(this, "window scan") { scan() } }
+
+    private val lateRescan = Runnable { CrashGuard.run(this, "window scan") { scan() } }
 
     /** Covers the Recents previews of locked apps. */
     private val recents by lazy { RecentsGuard(this) }
@@ -118,7 +121,9 @@ class HirzAccessibilityService : AccessibilityService() {
             scan()
             // Bounds are still settling when some of these arrive.
             handler.removeCallbacks(rescan)
+            handler.removeCallbacks(lateRescan)
             handler.postDelayed(rescan, SETTLE_MS)
+            handler.postDelayed(lateRescan, LATE_MS)
             return
         }
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
@@ -155,12 +160,27 @@ class HirzAccessibilityService : AccessibilityService() {
         val state = HirzStore.get(this).current
         LockGuard.openWindows.retainAll(records.mapNotNull { it.packageName }.toSet())
         val size = screenSource()
-        val decision = WindowPlan.decide(records, size.x, size.y, packageName) { needsCover(state, it) }
+        val exempt = sortedMapOf<String, String>()
+        val decision = WindowPlan.decide(records, size.x, size.y, packageName) { app ->
+            val why = exemption(state, app)
+            if (why != null && state.isLocked(app)) exempt[app] = why
+            why == null
+        }
         windowed = decision.windowed
         // Every scan leaves one line: what the windows were, and what was decided for them.
         // This is how a window that never gets covered says why, without asking him to guess.
-        if (LockTrace.quiet(SCAN_LOG_GAP_MS)) {
-            LockTrace.log(this, "windows", WindowPlan.describe(records, decision, packageName))
+        // A change in what was decided is written at once; only repeats are held back.
+        val outcome = listOf(
+            decision.covers.map { it.packageName },
+            decision.fullScreen,
+            decision.windowed.sorted(),
+            decision.unsure.size,
+            exempt,
+        ).toString()
+        if (LockTrace.quiet(SCAN_LOG_GAP_MS) || outcome != lastOutcome) {
+            lastOutcome = outcome
+            val why = exempt.entries.joinToString(",") { it.key + ":" + it.value }.ifEmpty { "none" }
+            LockTrace.log(this, "windows", "exempt=$why " + WindowPlan.describe(records, decision, packageName))
         }
         windowCovers.apply(decision.covers, size.x, size.y)
 
@@ -189,13 +209,17 @@ class HirzAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun needsCover(state: HirzState, packageName: String): Boolean {
-        if (!state.isLocked(packageName) || CrashGuard.isPaused(this)) return false
-        if (packageName in HirzState.PROTECTED && AppPrefs.onboardingStep(this) != AppPrefs.DONE) return false
+    /** Why [packageName] needs no lock right now, in a word for the diagnostic; null if it does. */
+    private fun exemption(state: HirzState, packageName: String): String? {
+        if (!state.isLocked(packageName)) return "not-locked"
+        if (CrashGuard.isPaused(this)) return "paused-after-crashes"
+        if (packageName in HirzState.PROTECTED && AppPrefs.onboardingStep(this) != AppPrefs.DONE) return "setup"
         val guest = Guest.isActive(state)
-        if (guest && packageName in state.guestApps) return false
-        if (LockGuard.isUnlocked(packageName) || packageName in LockGuard.openWindows) return false
-        return guest || state.duressActive || !Trust.shouldBypass(this, state, packageName)
+        if (guest && packageName in state.guestApps) return "guest"
+        if (LockGuard.isUnlocked(packageName)) return "grace"
+        if (packageName in LockGuard.openWindows) return "unlocked-window"
+        if (!guest && !state.duressActive && Trust.shouldBypass(this, state, packageName)) return "trusted"
+        return null
     }
 
     private fun readWindows(): List<WindowRecord> = windows.map { window ->
@@ -318,6 +342,7 @@ class HirzAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         handler.removeCallbacks(recheck)
         handler.removeCallbacks(rescan)
+        handler.removeCallbacks(lateRescan)
         cover.remove()
         windowCovers.clear()
         recents.stop()
@@ -332,6 +357,7 @@ class HirzAccessibilityService : AccessibilityService() {
         /** At most one window-scan line every two seconds: enough to see, not enough to flood. */
         const val SCAN_LOG_GAP_MS = 2_000L
         const val SETTLE_MS = 150L
+        const val LATE_MS = 800L
         const val UNSURE_MS = 300L
         const val UNSURE_LIMIT = 3
         const val DISMISS_QUIET_MS = 1_000L
