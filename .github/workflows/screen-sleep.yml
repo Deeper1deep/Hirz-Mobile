@@ -30,6 +30,7 @@ jobs:
           ./gradlew --no-daemon assembleDebug
           mkdir -p gate/sleep
           cp app/build/outputs/apk/debug/app-debug.apk gate/sleep/hirz.apk
+          pip install pillow
 
       - name: Enable KVM
         run: |
