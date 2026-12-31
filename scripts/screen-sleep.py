@@ -59,6 +59,14 @@ def sample(label, shoot=True):
     return wake
 
 
+def hirz_log():
+    return sh(f'logcat -d | grep -iE "hirz|CrashGuard|AndroidRuntime" | tail -30')
+
+
+def trace():
+    return sh(f'cat /data/data/{PKG}/files/camera-log/intruder-camera.txt 2>/dev/null | tail -25')
+
+
 def lock_starts():
     log = adb('logcat', '-d')
     return sum(1 for line in log.splitlines()
@@ -130,10 +138,14 @@ def main():
     print('=== 1: lock activity started by hand ===')
     sh('am start -W -a android.settings.SETTINGS')
     time.sleep(3)
-    sh(f'am start -W -n {PKG}/.lock.LockGateActivity '
-       f'--es {PKG}.extra.PACKAGE com.android.settings --eia {PKG}.extra.BOX {BOX}')
-    time.sleep(5)
     adb('logcat', '-c')
+    start = sh(f'am start -W -n {PKG}/.lock.LockGateActivity '
+               f'--es {PKG}.extra.PACKAGE com.android.settings --eia {PKG}.extra.BOX {BOX}')
+    print('am start said:', start.strip().replace('\n', ' | ')[:300])
+    time.sleep(5)
+    print('top now:', sh('dumpsys activity activities | grep -m1 topResumedActivity').strip()[:140])
+    print('app log:', hirz_log().replace('\n', ' | ')[:600])
+    print('trace:', trace().replace('\n', ' | ')[:600])
     print('VERDICT 1:', [sample('case1-at-5s', shoot=False)], end=' then ')
     time.sleep(20)
     print([sample('case1-at-25s', shoot=False)], end=' then ')
@@ -145,9 +157,12 @@ def main():
     sh(f'am force-stop {PKG}')
     time.sleep(2)
     screen_on()
+    sh(f'am start -W -n {PKG}/.MainActivity')
+    time.sleep(6)
     adb('logcat', '-c')
     sh('am start -W -a android.settings.SETTINGS')
     time.sleep(8)
+    print('service state:', sh(f'dumpsys accessibility | grep -iE "hirz|enabled" | head -5').replace('\n', ' | ')[:400])
     print('top after opening the locked app:',
           sh('dumpsys activity activities | grep -m1 topResumedActivity').strip()[:130])
     print('VERDICT 2:', [sample('case2-at-8s', shoot=False)], end=' then ')
