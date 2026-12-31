@@ -39,6 +39,24 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew --no-daemon assembleRelease
 
+      - name: Write the app state the gate needs
+        run: |
+          set -e
+          HASH=$(python3 -c 'import base64,hashlib,os; s=os.urandom(16); print("pbkdf2$120000$" + base64.b64encode(s).decode() + "$" + hashlib.pbkdf2_hmac("sha256", b"147258", s, 120000, 32).hex())')
+          {
+            printf "%s\n" "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>"
+            printf "%s\n" "<map>"
+            printf '    <string name="state">{"pinHash":"%s","lockedApps":["com.android.settings"]}</string>\n' "$HASH"
+            printf "%s\n" "</map>"
+          } > hirz.state.xml
+          {
+            printf "%s\n" "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>"
+            printf "%s\n" "<map>"
+            printf '    <int name="onboardingStep" value="-1" />\n'
+            printf "%s\n" "</map>"
+          } > hirz.ui.xml
+          cat hirz.state.xml hirz.ui.xml
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -59,60 +77,38 @@ jobs:
             adb install -r app/build/outputs/apk/release/app-release.apk
             adb root
             adb wait-for-device
-            sleep 2
+            sleep 3
 
-            # A code is set and the app is set up, so the pages that can switch Hirz off
-            # are protected. Written straight into the app's own prefs, the same shapes the
-            # app writes: PBKDF2 with a fresh salt, and onboarding finished.
-            HASH=$(python3 - <<'PY'
-import base64, hashlib, os
-salt = os.urandom(16)
-hexd = hashlib.pbkdf2_hmac('sha256', b'147258', salt, 120000, dklen=32).hex()
-print('pbkdf2$120000$' + base64.b64encode(salt).decode() + '$' + hexd)
-PY
-)
-            adb shell "mkdir -p /data/data/com.deeper.hirz/shared_prefs"
-            adb shell "cat > /data/data/com.deeper.hirz/shared_prefs/hirz.state.xml" <<XML
-            <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
-            <map>
-                <string name="state">{&quot;pinHash&quot;:&quot;$HASH&quot;,&quot;lockedApps&quot;:[&quot;com.android.settings&quot;]}</string>
-            </map>
-            XML
-            adb shell "cat > /data/data/com.deeper.hirz/shared_prefs/hirz.ui.xml" <<XML
-            <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
-            <map>
-                <int name="onboardingStep" value="-1" />
-            </map>
-            XML
-            adb shell "chown \$(stat -c %u:%g /data/data/com.deeper.hirz) /data/data/com.deeper.hirz/shared_prefs/*"
-            adb shell "restorecon -R /data/data/com.deeper.hirz/shared_prefs" || true
+            adb push hirz.state.xml /data/local/tmp/hirz.state.xml
+            adb push hirz.ui.xml /data/local/tmp/hirz.ui.xml
+            adb shell mkdir -p /data/data/com.deeper.hirz/shared_prefs
+            adb shell cp /data/local/tmp/hirz.state.xml /data/data/com.deeper.hirz/shared_prefs/hirz.state.xml
+            adb shell cp /data/local/tmp/hirz.ui.xml /data/data/com.deeper.hirz/shared_prefs/hirz.ui.xml
+            adb shell chown -R "$(adb shell stat -c %u:%g /data/data/com.deeper.hirz | tr -d '\r')" /data/data/com.deeper.hirz/shared_prefs || true
+            adb shell restorecon -R /data/data/com.deeper.hirz/shared_prefs || true
 
-            # The lock needs the service running, the same way the phone does.
             adb shell settings put secure enabled_accessibility_services com.deeper.hirz/com.deeper.hirz.service.HirzAccessibilityService
             adb shell settings put secure accessibility_enabled 1
             sleep 3
 
-            # The page behind the gate, then the gate itself over a dialog-sized box.
             adb shell am start -W -a android.settings.SETTINGS || true
             sleep 3
-            adb shell am start -W -n com.deeper.hirz/com.deeper.hirz.lock.LockGateActivity \
-              --es com.deeper.hirz.extra.PACKAGE com.android.settings \
-              --eia com.deeper.hirz.extra.BOX 60,420,1020,1780 || true
-            sleep 5
+            adb shell am start -W -n com.deeper.hirz/com.deeper.hirz.lock.LockGateActivity --es com.deeper.hirz.extra.PACKAGE com.android.settings --eia com.deeper.hirz.extra.BOX 60,420,1020,1780 || true
+            sleep 6
             adb exec-out screencap -p > "$GITHUB_WORKSPACE/gate-dialog.png"
 
-            # The fallback: the ordinary lock screen, which is what the gate degrades to.
-            adb shell am start -W -n com.deeper.hirz/com.deeper.hirz.lock.LockActivity \
-              --es com.deeper.hirz.extra.PACKAGE com.android.settings || true
-            sleep 5
+            adb shell am start -W -n com.deeper.hirz/com.deeper.hirz.lock.LockActivity --es com.deeper.hirz.extra.PACKAGE com.android.settings || true
+            sleep 6
             adb exec-out screencap -p > "$GITHUB_WORKSPACE/gate-fallback.png"
 
-            adb shell dumpsys window | head -40 > "$GITHUB_WORKSPACE/gate-windows.txt" || true
-            adb logcat -d -s Hirz:* AndroidRuntime:E > "$GITHUB_WORKSPACE/gate-logcat.txt" || true
+            adb shell dumpsys window windows | head -60 > "$GITHUB_WORKSPACE/gate-windows.txt" || true
+            adb logcat -d > "$GITHUB_WORKSPACE/gate-logcat.txt" || true
             ls -l "$GITHUB_WORKSPACE"/*.png
 
       - name: Keep the screenshots
         if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p shots
           cp gate-*.png gate-*.txt shots/ 2>/dev/null || true
@@ -124,8 +120,6 @@ PY
           git add .
           git commit -q -m "Gate screenshots from ${GITHUB_SHA}" || true
           git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" shots
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: actions/upload-artifact@v4
         if: always()
