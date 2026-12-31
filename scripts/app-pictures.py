@@ -102,6 +102,7 @@ def open_app():
     time.sleep(6)
     for digit in PIN:
         tap(digit, scrolls=0, wait=0.5)
+    tap(strings['pin_confirm'] if 'pin_confirm' in strings else 'تأكيد الرمز', scrolls=0)
     time.sleep(4)
 
 
