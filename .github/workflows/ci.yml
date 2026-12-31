@@ -82,8 +82,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Photograph the dialog
-        timeout-minutes: 20
+      - name: Photograph the dialog and the app
+        timeout-minutes: 25
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -92,11 +92,15 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash scripts/gate-picture.sh
+          script: |
+            bash scripts/gate-picture.sh
+            python3 scripts/app-pictures.py
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: hirz-gate-picture
-          path: gate/*.png
+          path: |
+            gate/*.png
+            gate/app/*.png
           if-no-files-found: warn
