@@ -436,4 +436,7 @@
         <item quantity="one">%d app</item>
         <item quantity="other">%d apps</item>
     </plurals>
+    <string name="about_developer">Developer</string>
+    <string name="about_developer_handle">@llil7y</string>
+    <string name="about_developer_link">https://t.me/llil7y</string>
 </resources>

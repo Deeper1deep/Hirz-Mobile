@@ -7,6 +7,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -563,8 +565,25 @@ fun AboutScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
             Spacer(Modifier.height(8.dp))
             Text(BuildConfig.VERSION_NAME, style = MaterialTheme.typography.labelMedium, color = HirzTheme.colors.textSecondary)
         }
+        // The developer, by hand and not by any network call: the row hands the link to
+        // Telegram or to a browser and does nothing else.
+        val context = LocalContext.current
+        HirzRow(
+            title = stringResource(R.string.about_developer),
+            subtitle = stringResource(R.string.about_developer_handle),
+            icon = R.drawable.ic_info,
+            onClick = { openDeveloper(context) },
+        )
         HirzBanner(stringResource(R.string.about_privacy), title = stringResource(R.string.security_privacy))
         HirzBanner(stringResource(R.string.limits_body), title = stringResource(R.string.limits_title))
         HirzBanner(stringResource(R.string.about_licences))
     }
+}
+
+/** Hands the developer's link to Telegram or a browser. No network of our own. */
+private fun openDeveloper(context: Context) {
+    val url = context.getString(R.string.about_developer_link)
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(intent) }
 }
