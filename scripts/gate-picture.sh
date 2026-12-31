@@ -44,6 +44,61 @@ for build in secure capture; do
   adb shell cat /data/data/$PKG/files/camera-log/intruder-camera.txt </dev/null | grep -E "gate|lock" | tail -6
   adb logcat -d | grep -E "AndroidRuntime|CrashGuard|$PKG.*Exception" | tail -20
 done
+# The fingerprint: enrol the emulator's simulated finger, open the dialog, touch the sensor.
+# The capture build is the one installed now.
+echo "=== fingerprint ==="
+sh_() { timeout 30 adb shell "$@" </dev/null; }
+top() { sh_ dumpsys activity activities | grep -m1 -i "topResumedActivity" | grep -oE '[a-z][a-z0-9_.]+/[A-Za-z0-9_.]+' | head -1; }
+dump() { rm -f gate/ui.xml; sh_ uiautomator dump /sdcard/ui.xml >/dev/null; timeout 30 adb pull /sdcard/ui.xml gate/ui.xml >/dev/null; }
+# Taps the centre of the first node whose line matches.
+tap() {
+  at=$(tr '>' '\n' < gate/ui.xml | grep -m1 -E "$1" | grep -oE 'bounds="[^"]+"' | grep -oE '[0-9]+' | tr '\n' ' ')
+  [ -n "$at" ] || return 1
+  read -r left top_ right bottom <<< "$at"
+  sh_ input tap $(( (left + right) / 2 )) $(( (top_ + bottom) / 2 ))
+}
+enrolled() { sh_ dumpsys fingerprint | grep -qE '"count":[1-9]'; }
+
+sh_ locksettings set-pin 1111
+sh_ am start -a android.settings.FINGERPRINT_ENROLL >/dev/null
+for step in $(seq 1 40); do
+  sleep 2
+  enrolled && break
+  dump
+  if grep -q 'password="true"' gate/ui.xml; then
+    sh_ input text 1111; sh_ input keyevent 66
+  elif ! tap 'text="(More|I agree|Agree|Start|Next|Continue)"'; then
+    sh_ input swipe 540 1800 540 600 300
+  fi
+  timeout 10 adb emu finger touch 1 </dev/null >/dev/null
+  sleep 1
+done
+if enrolled; then echo "finger enrolled"; else echo "finger NOT enrolled: $(grep -oE 'text="[^"]+"' gate/ui.xml | tr '\n' ' ')"; fi
+
+sh_ am force-stop $PKG
+sh_ am start -W -a android.settings.SETTINGS >/dev/null
+sleep 3
+sh_ am start -W -n $PKG/.lock.LockGateActivity \
+  --es com.deeper.hirz.extra.PACKAGE com.android.settings \
+  --eia com.deeper.hirz.extra.BOX $BOX
+sleep 8
+dump
+at=$(tr '>' '\n' < gate/ui.xml | grep -m1 'تعذّر فتح هذا' | grep -oE 'bounds="[^"]+"' | grep -oE '[0-9]+' | tr '\n' ' ')
+if [ -n "$at" ]; then
+  read -r left top_ right bottom <<< "$at"
+  x=$(( (left + right) / 2 )); y=$(( (top_ + bottom) / 2 ))
+  sh_ input swipe $x $y $x $y 1200
+  sleep 6
+fi
+shoot finger-1-prompt
+echo "prompt on top of: $(top)"
+timeout 10 adb emu finger touch 2 </dev/null >/dev/null; sleep 4
+echo "after a finger that is not enrolled: $(top)"
+shoot finger-2-wrong
+timeout 10 adb emu finger touch 1 </dev/null >/dev/null; sleep 5
+echo "after the enrolled finger: $(top)"
+shoot finger-3-unlocked
+sh_ cat /data/data/$PKG/files/camera-log/intruder-camera.txt | grep -E "gate|finger|lock" | tail -4
 python3 - <<'PY'
 import base64, glob, io, os
 from PIL import Image
