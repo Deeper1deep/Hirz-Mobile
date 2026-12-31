@@ -25,7 +25,7 @@ object Fingerprint {
         when {
             Build.VERSION.SDK_INT >= 30 ->
                 activity.getSystemService(BiometricManager::class.java)
-                    ?.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS
+                    ?.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
             Build.VERSION.SDK_INT == 29 ->
                 activity.getSystemService(BiometricManager::class.java)
                     ?.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS
@@ -56,7 +56,7 @@ object Fingerprint {
         val builder = BiometricPrompt.Builder(activity)
             .setTitle(activity.getString(R.string.lock_biometric_title))
             .setNegativeButton(activity.getString(R.string.lock_use_pin), executor) { _, _ -> }
-        if (Build.VERSION.SDK_INT >= 30) builder.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK)
+        if (Build.VERSION.SDK_INT >= 30) builder.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
         builder.build().authenticate(
             cancel,
             executor,

@@ -93,6 +93,18 @@
             android:theme="@style/Theme.Hirz"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- The same lock as a dialog, over an installer or permission window. -->
+        <activity
+            android:name=".lock.LockGateActivity"
+            android:excludeFromRecents="true"
+            android:autoRemoveFromRecents="true"
+            android:taskAffinity="${applicationId}.gate"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:showOnLockScreen="true"
+            android:theme="@style/Theme.Hirz.Gate"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Hides the content of a locked app's notifications. -->
         <service
             android:name=".service.HirzNotificationService"

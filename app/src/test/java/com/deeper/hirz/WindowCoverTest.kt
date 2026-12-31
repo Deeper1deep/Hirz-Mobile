@@ -179,21 +179,52 @@ class WindowCoverTest {
         assertEquals(2, homes())
     }
 
-    @Test
-    fun aDialogSizedGateGetsTheKeypadAndNotTheFallbackPanel() {
-        // The installer gate is a dialog. Its cover stays the size of that dialog - he does
-        // not want the display taken over - but it must draw the lock screen inside it, so
-        // the pad and the fingerprint are there instead of the green «use the code» button.
-        val installer = "com.android.packageinstaller"
+    private val installer = "com.android.packageinstaller"
+
+    private fun installerDialog() {
         com.deeper.hirz.ui.AppPrefs.setOnboardingStep(context, com.deeper.hirz.ui.AppPrefs.DONE)
-        val dialog = WindowBox(20, 300, 391, 600)
-        changed(underneath(), window(2, installer, dialog))
-        assertEquals(mapOf(installer to inset(dialog)), service.windowCovers.boxes())
-        assertEquals(0, homes())
-        compose.onNodeWithTag("key-1").performScrollTo()
-        assertTrue(service.windowCovers.isUp)
-        changed(underneath())
+        changed(underneath(), window(2, installer, WindowBox(20, 300, 391, 600)))
+    }
+
+    private fun next(): android.content.Intent? = shadowOf(context).nextStartedActivity
+
+    /** brief-installer-bio 2.1: a real activity over that window, not a sheet from the service. */
+    @Test
+    fun anInstallerDialogGetsALockDialogOverItAndOnlyOne() {
+        installerDialog()
+        val asked = next()!!
+        assertEquals("com.deeper.hirz.lock.LockGateActivity", asked.component!!.className)
+        val box = asked.getIntArrayExtra("com.deeper.hirz.extra.BOX")!!
+        assertTrue(box[0] <= 20 && box[1] <= 300 && box[2] >= 391 && box[3] >= 600)
         assertFalse(service.windowCovers.isUp)
+        assertTrue(service.cover.isUp)
+        installerDialog()
+        assertNull(next())
+    }
+
+    @Test
+    fun aLockDialogThatNeverShowsGivesWayToTheFullScreenLock() {
+        installerDialog()
+        next()
+        pass(1_600)
+        assertEquals("com.deeper.hirz.lock.LockActivity", next()!!.component!!.className)
+        assertTrue(service.cover.isUp)
+    }
+
+    @Test
+    fun theLockDialogShowsTheKeypadAndOpensTheInstaller() {
+        val asked = com.deeper.hirz.lock.LockGateActivity.dialog(context, installer, WindowBox(20, 100, 391, 800))
+        androidx.test.core.app.ActivityScenario.launch<com.deeper.hirz.lock.LockGateActivity>(asked).use { scenario ->
+            scenario.onActivity {
+                assertTrue(it.window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE != 0)
+                assertEquals(371, it.window.attributes.width)
+                assertEquals(700, it.window.attributes.height)
+            }
+            "1234".forEach { compose.onNodeWithTag("key-$it").performScrollTo().performClick() }
+            compose.onNodeWithTag("code-done").performScrollTo().performClick()
+            compose.waitForIdle()
+            assertTrue(LockGuard.isUnlocked(installer))
+        }
     }
 
     @Test

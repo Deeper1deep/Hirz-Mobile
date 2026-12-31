@@ -14,6 +14,8 @@ import android.os.SystemClock
 import androidx.annotation.VisibleForTesting
 import com.deeper.hirz.lock.LockCover
 import com.deeper.hirz.lock.WindowBox
+import com.deeper.hirz.lock.CoverTarget
+import com.deeper.hirz.lock.LockGateActivity
 import com.deeper.hirz.lock.WindowCovers
 import com.deeper.hirz.lock.WindowKind
 import com.deeper.hirz.lock.WindowPlan
@@ -182,7 +184,10 @@ class HirzAccessibilityService : AccessibilityService() {
             val why = exempt.entries.joinToString(",") { it.key + ":" + it.value }.ifEmpty { "none" }
             LockTrace.log(this, "windows", "exempt=$why " + WindowPlan.describe(records, decision, packageName))
         }
-        windowCovers.apply(decision.covers, size.x, size.y)
+        // Protected system windows get a real dialog, so that the fingerprint works there.
+        val (system, others) = decision.covers.partition { it.packageName in HirzState.PROTECTED }
+        windowCovers.apply(others, size.x, size.y)
+        system.firstOrNull()?.let { gate(it, size) }
 
         // A locked app that fills the screen without having sent an event of its own.
         val full = decision.fullScreen
@@ -253,6 +258,43 @@ class HirzAccessibilityService : AccessibilityService() {
         }
         @Suppress("DEPRECATION")
         return Point().also { manager.defaultDisplay.getRealSize(it) }
+    }
+
+    private fun gate(target: CoverTarget, size: Point) {
+        val app = target.packageName
+        val now = SystemClock.elapsedRealtime()
+        if (LockPresence.isShowing(app) || now - dismissedAt < DISMISS_QUIET_MS) return
+        // Asked for and still on its way.
+        if (cover.isUp && cover.target == app) return
+        val density = resources.displayMetrics.density
+        val box = WindowPlan.gateBox(
+            target.box,
+            size.x,
+            size.y,
+            (GATE_MIN_WIDTH_DP * density).toInt(),
+            (GATE_MIN_HEIGHT_DP * density).toInt(),
+        )
+        if (LockPresence.request(app)) HirzStore.get(this).logAsync(ActivityEntry.Kind.AUTO_LOCK, app)
+        cover.show(app, box)
+        val shown = runCatching { startActivity(LockGateActivity.dialog(this, app, box)) }.isSuccess
+        LockTrace.log(this, "gate", app + if (shown) " dialog=started" else " dialog=failed")
+        if (!shown) return fullScreenGate(app)
+        // No dialog on the glass in time: the full-screen lock takes over.
+        handler.postDelayed(
+            {
+                CrashGuard.run(this, "gate check") {
+                    if (cover.isUp && cover.target == app && !LockPresence.isShowing(app)) fullScreenGate(app)
+                }
+            },
+            GATE_WAIT_MS,
+        )
+    }
+
+    private fun fullScreenGate(app: String) {
+        LockTrace.log(this, "gate", "$app full-screen")
+        cover.remove()
+        cover.show(app)
+        startActivity(LockGateActivity.fullScreen(this, app))
     }
 
     /** Puts the lock screen up over [packageName] if it should have one. */
@@ -358,6 +400,9 @@ class HirzAccessibilityService : AccessibilityService() {
         const val SCAN_LOG_GAP_MS = 2_000L
         const val SETTLE_MS = 150L
         const val LATE_MS = 800L
+        const val GATE_WAIT_MS = 1_500L
+        const val GATE_MIN_WIDTH_DP = 320
+        const val GATE_MIN_HEIGHT_DP = 560
         const val UNSURE_MS = 300L
         const val UNSURE_LIMIT = 3
         const val DISMISS_QUIET_MS = 1_000L

@@ -39,6 +39,22 @@ data class WindowDecision(
 
 object WindowPlan {
 
+    /**
+     * Where the lock dialog goes: over the whole of [window], grown to at least
+     * [minWidth] by [minHeight] so a keypad fits, and kept on the screen.
+     */
+    fun gateBox(window: WindowBox, screenWidth: Int, screenHeight: Int, minWidth: Int, minHeight: Int): WindowBox {
+        val left = window.left.coerceIn(0, screenWidth)
+        val top = window.top.coerceIn(0, screenHeight)
+        val right = window.right.coerceIn(left, screenWidth)
+        val bottom = window.bottom.coerceIn(top, screenHeight)
+        val width = maxOf(right - left, minWidth).coerceAtMost(screenWidth)
+        val height = maxOf(bottom - top, minHeight).coerceAtMost(screenHeight)
+        val x = ((left + right - width) / 2).coerceIn(0, screenWidth - width)
+        val y = ((top + bottom - height) / 2).coerceIn(0, screenHeight - height)
+        return WindowBox(x, y, x + width, y + height)
+    }
+
     private const val FULL_HEIGHT_PERCENT = 85
 
     fun fillsScreen(box: WindowBox, screenWidth: Int, screenHeight: Int): Boolean =

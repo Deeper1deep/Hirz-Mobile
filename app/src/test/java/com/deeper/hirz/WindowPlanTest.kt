@@ -115,4 +115,13 @@ class WindowPlanTest {
         assertTrue(decision.unsure.isEmpty())
         assertTrue(decision.covers.isEmpty())
     }
+
+    @Test
+    fun theLockDialogCoversItsWindowAndStaysOnScreen() {
+        val small = WindowBox(100, 900, 980, 1300)
+        val box = WindowPlan.gateBox(small, 1080, 2340, 960, 1680)
+        assertEquals(WindowBox(60, 260, 1020, 1940), box)
+        val low = WindowPlan.gateBox(WindowBox(0, 2000, 1080, 2340), 1080, 2340, 960, 1680)
+        assertEquals(WindowBox(0, 660, 1080, 2340), low)
+    }
 }

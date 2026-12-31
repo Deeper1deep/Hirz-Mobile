@@ -27,6 +27,10 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -83,7 +87,7 @@ import com.deeper.hirz.ui.theme.HirzTheme
  * fingerprint unlocks that app for the grace period and drops back into it.
  * With dead mode on, an intruder only ever sees a plain error.
  */
-class LockActivity : ComponentActivity() {
+open class LockActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_PACKAGE = "com.deeper.hirz.extra.PACKAGE"
@@ -98,7 +102,11 @@ class LockActivity : ComponentActivity() {
         internal var faultForTest: (() -> Unit)? = null
     }
 
-    private var targetPackage by mutableStateOf("")
+    protected var targetPackage by mutableStateOf("")
+        private set
+
+    /** True where the window is small and the lock screen is drawn to fit it. */
+    protected open val fitContent: Boolean get() = false
 
     /** Wrong codes on this screen, for the black screen and the one photo. */
     private var failures by mutableStateOf(0)
@@ -123,7 +131,7 @@ class LockActivity : ComponentActivity() {
     }
 
     /** A lock screen that cannot be built steps aside rather than trapping the owner. */
-    private fun failOpen(error: Throwable) {
+    protected open fun failOpen(error: Throwable) {
         CrashGuard.handled(this, "lock screen", error)
         runCatching { CrashGuard.countCrash(this) }
         val target = intent.getStringExtra(EXTRA_PACKAGE).orEmpty()
@@ -175,16 +183,18 @@ class LockActivity : ComponentActivity() {
             HirzTheme(darkTheme = dark) {
                 // A retarget starts the screen over: no half-typed code carries across.
                 key(targetPackage) {
-                    LockStage(
-                        store,
-                        targetPackage,
-                        failures = { failures },
-                        onUnlocked = ::unlock,
-                        onWrong = ::wrongCode,
-                        onGuest = ::guestUnlock,
-                        onClose = ::leave,
-                        faceDown = { faceDown.isDown },
-                    )
+                    ScaledToFit(fitContent) {
+                        LockStage(
+                            store,
+                            targetPackage,
+                            failures = { failures },
+                            onUnlocked = ::unlock,
+                            onWrong = ::wrongCode,
+                            onGuest = ::guestUnlock,
+                            onClose = ::leave,
+                            faceDown = { faceDown.isDown },
+                        )
+                    }
                 }
             }
         }
@@ -324,6 +334,20 @@ class LockActivity : ComponentActivity() {
         if (next.isEmpty() || next == targetPackage) return
         targetPackage = next
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) LockPresence.shown(next)
+    }
+}
+
+/** Draws [content] smaller when the window is smaller than the lock screen needs. */
+@Composable
+private fun ScaledToFit(wanted: Boolean, content: @Composable () -> Unit) {
+    if (!wanted) return content()
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val factor = minOf(maxWidth / 360.dp, maxHeight / 640.dp, 1f)
+        val density = LocalDensity.current
+        CompositionLocalProvider(
+            LocalDensity provides Density(density.density * factor, density.fontScale),
+            content = content,
+        )
     }
 }
 

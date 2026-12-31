@@ -7,6 +7,7 @@ import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
@@ -34,7 +35,7 @@ class LockCover(private val service: AccessibilityService) {
     private val giveUp = Runnable { if (LockPresence.isShowing(target)) remove() else goHome() }
 
     @SuppressLint("ClickableViewAccessibility")
-    fun show(packageName: String) {
+    fun show(packageName: String, box: WindowBox? = null) {
         if (view != null) {
             // The same app again keeps the time already running, or a stream of events
             // could hold the cover up for ever.
@@ -62,6 +63,15 @@ class LockCover(private val service: AccessibilityService) {
             )
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 params.fitInsetsTypes = WindowInsets.Type.navigationBars()
+            }
+            // Behind a lock dialog the sheet is only as big as the dialog will be.
+            if (box != null) {
+                params.width = box.width
+                params.height = box.height
+                params.gravity = Gravity.TOP or Gravity.LEFT
+                params.x = box.left
+                params.y = box.top
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) params.fitInsetsTypes = 0
             }
             windows.addView(sheet, params)
             view = sheet
