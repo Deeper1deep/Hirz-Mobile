@@ -98,9 +98,27 @@ class WindowCovers(private val service: AccessibilityService) {
     @VisibleForTesting
     internal var placed: (View, WindowBox) -> Boolean = ::onTheGlass
 
-    fun apply(targets: List<CoverTarget>, screenWidth: Int, screenHeight: Int) {
+    fun apply(
+        targets: List<CoverTarget>,
+        screenWidth: Int,
+        screenHeight: Int,
+        wholeFor: (String) -> Boolean = { false },
+    ) {
         screen = WindowBox(0, 0, screenWidth, screenHeight)
-        val wanted = targets.filterNot { it.packageName in whole }.associateBy { key(it) }
+        // The apps that gate the phone itself - the settings, the installer, the permission
+        // controller - always get the ordinary lock screen over the whole display, whatever
+        // shape their own window happens to have. Their windows are often dialogs, and a
+        // dialog-sized cover would shrink the lock screen into a corner of itself.
+        val gate = targets.map { it.packageName }.filter(wholeFor).toSet()
+        val keepWhole = gate + whole
+        sheets.keys.filter { it.startsWith(WHOLE) && it.removePrefix(WHOLE) !in keepWhole }.forEach(::take)
+        gate.forEach { name ->
+            val key = WHOLE + name
+            if (sheets[key] == null) add(key, name, screen)
+        }
+        val wanted = targets
+            .filterNot { it.packageName in whole || it.packageName in gate }
+            .associateBy { key(it) }
         sheets.keys.filter { !it.startsWith(WHOLE) && it !in wanted }.forEach(::take)
         wanted.forEach { (key, target) ->
             val box = clamp(target.box)

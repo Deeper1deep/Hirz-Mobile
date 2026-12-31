@@ -157,7 +157,7 @@ class HirzAccessibilityService : AccessibilityService() {
         val size = screenSource()
         val decision = WindowPlan.decide(records, size.x, size.y, packageName) { needsCover(state, it) }
         windowed = decision.windowed
-        windowCovers.apply(decision.covers, size.x, size.y)
+        windowCovers.apply(decision.covers, size.x, size.y) { it in HirzState.PROTECTED }
 
         // A locked app that fills the screen without having sent an event of its own.
         val full = decision.fullScreen

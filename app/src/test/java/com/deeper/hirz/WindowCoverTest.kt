@@ -180,6 +180,19 @@ class WindowCoverTest {
     }
 
     @Test
+    fun aProtectedPageIsLockedOverTheWholeScreenEvenWhenItsWindowIsADialog() {
+        // The installer gate is a dialog: a cover cut to that dialog would shrink the lock
+        // screen into a corner of itself, which is what he saw instead of a keypad.
+        val installer = "com.android.packageinstaller"
+        changed(underneath(), window(2, installer, WindowBox(20, 300, 391, 600)))
+        assertEquals(mapOf(installer to WindowBox(0, 0, 411, 891)), service.windowCovers.boxes())
+        assertEquals(0, homes())
+        // Once he leaves it, the cover goes with the window.
+        changed(underneath())
+        assertFalse(service.windowCovers.isUp)
+    }
+
+    @Test
     fun aFullScreenLockedAppIsAskedForOnce() {
         shown = listOf(WindowRecord(3, WindowKind.APPLICATION, bank, WindowBox(0, 0, 411, 891), layer = 3, active = true))
         val event = AccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
