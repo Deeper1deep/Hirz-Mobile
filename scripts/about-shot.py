@@ -52,17 +52,14 @@ def main():
     adb('root')
     adb('wait-for-device', timeout=120)
     time.sleep(3)
-    sh(f'am force-stop {PKG}')
-    sh(f'am start -W -n {PKG}/.MainActivity')
-    time.sleep(7)
+    # The app is already open and unlocked by the setup pass that ran before this one.
+    for _ in range(3):
+        sh('input keyevent 4')
+        time.sleep(1.5)
     xml = dump()
-    if 'تأكيد الرمز' in xml or 'الرمز' in xml:
-        for digit in PIN:
-            tap(xml, f'^{digit}\\|', scrolls=0)
-            xml = dump()
-        tap(xml, 'تأكيد الرمز', scrolls=0)
-        time.sleep(4)
-        xml = dump()
+    if 'أدخل الرمز' in xml or 'الرمز غير صحيح' in xml:
+        print('ABOUT: the app is on its own lock screen, so it cannot be walked here')
+        return
     print('ABOUT: first screen texts:', re.findall(r'(?:text|content-desc)="([^"]+)"', xml)[:20])
     if not tap(xml, 'الأمان'):
         print('ABOUT: could not reach the security page; on screen:',
