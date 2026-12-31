@@ -43,10 +43,12 @@ jobs:
         run: |
           set -e
           HASH=$(python3 -c 'import base64,hashlib,os; s=os.urandom(16); print("pbkdf2$120000$" + base64.b64encode(s).decode() + "$" + hashlib.pbkdf2_hmac("sha256", b"147258", s, 120000, 32).hex())')
+          # The JSON inside the XML must be entity-escaped or the app cannot read its own prefs.
+          STATE=$(python3 -c 'import html,json,sys; print(html.escape(json.dumps({"pinHash":sys.argv[1],"lockedApps":["com.android.settings"],"deadMode":False}), quote=True))' "$HASH")
           {
             printf "%s\n" "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>"
             printf "%s\n" "<map>"
-            printf '    <string name="state">{"pinHash":"%s","lockedApps":["com.android.settings"],"deadMode":false}</string>\n' "$HASH"
+            printf '    <string name="state">%s</string>\n' "$STATE"
             printf "%s\n" "</map>"
           } > hirz.state.xml
           {
