@@ -752,9 +752,6 @@ class HirzStore private constructor(context: Context) {
         return key.joinToString("") { "%02x".format(it) }
     }
 
-    private fun JSONArray.toStringSet(): Set<String> =
-        (0 until length()).map { getString(it) }.toSet()
-
     companion object {
         private const val KEY = "state"
         private const val KEY_FAILURES = "failures"
@@ -788,6 +785,8 @@ class HirzStore private constructor(context: Context) {
 
 /** The version of the saved state. 2: networks carry access points, and each trust names its apps. */
 private const val SCHEMA = 2
+
+private fun JSONArray.toStringSet(): Set<String> = (0 until length()).map { getString(it) }.toSet()
 
 /**
  * Up to version 1 a network was saved as a bare name. Such a name is kept for him to see,
