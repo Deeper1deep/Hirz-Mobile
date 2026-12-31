@@ -35,6 +35,7 @@ class RecentsGuard(private val service: AccessibilityService) {
     private var lastLook = 0L
     private var covered = emptyList<String>()
     private var dumps = 0
+    private var lastUnnamed = emptyList<String>()
     private var lastDump = -DUMP_GAP_MS
 
     fun onEvent(event: AccessibilityEvent) {
@@ -98,6 +99,12 @@ class RecentsGuard(private val service: AccessibilityService) {
             return
         }
         cover.show(reading.cards.map { it.box })
+        // A card we could not put a name to stays visible. Why is what has to be learnt.
+        val unnamed = RecentsCards.unnamed(tree, labels, size.x, size.y)
+        if (unnamed.isNotEmpty() && unnamed != lastUnnamed && LockTrace.quiet(UNNAMED_GAP_MS)) {
+            lastUnnamed = unnamed
+            unnamed.forEach { LockTrace.log(service, "recents-unnamed", it) }
+        }
         val apps = reading.cards.map { it.packageName }.sorted()
         if (apps != covered) {
             LockTrace.log(
@@ -203,6 +210,7 @@ class RecentsGuard(private val service: AccessibilityService) {
         const val WATCH_MS = 500L
         const val MAX_DEPTH = 40
         const val MAX_NODES = 600
+        const val UNNAMED_GAP_MS = 2_000L
         const val MAX_DUMPS = 3
         const val DUMP_GAP_MS = 20_000L
     }

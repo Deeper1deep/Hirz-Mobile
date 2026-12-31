@@ -136,6 +136,38 @@ object RecentsCards {
     }
 
     /**
+     * For the diagnostic file: the card-shaped views that carry none of our names, and what
+     * each view inside them offers to go by. A view is written as its id and, where they
+     * apply, "t" for has text, "d" for has a description, and "=package" when either holds
+     * a locked app's name among other words. The words themselves are never written.
+     */
+    fun unnamed(root: Node, names: Map<String, String>, width: Int, height: Int): List<String> {
+        val wanted = names.entries.associate { tidy(it.key) to it.value }
+        val lines = ArrayList<String>()
+        fun all(node: Node): List<Node> = listOf(node) + node.children.flatMap(::all)
+        fun walk(node: Node) {
+            if (!isCard(node.box, width, height)) return node.children.forEach(::walk)
+            val inside = all(node)
+            if (inside.any { owner(it, wanted) != null }) return
+            val views = inside.take(MAX_VIEWS).joinToString(",") { view ->
+                val words = listOfNotNull(view.text, view.description).map(::tidy)
+                val held = wanted.entries.firstOrNull { (name, _) -> words.any { name in it } }?.value
+                (view.id?.substringAfter(":id/") ?: "-") +
+                    (if (view.text != null) " t" else "") +
+                    (if (view.description != null) " d" else "") +
+                    (if (held != null) " =$held" else "")
+            }
+            val b = node.box
+            lines.add("${b.width}x${b.height}@${b.left},${b.top} [$views]")
+        }
+        walk(root)
+        return lines.take(MAX_UNNAMED)
+    }
+
+    private const val MAX_VIEWS = 14
+    private const val MAX_UNNAMED = 4
+
+    /**
      * The shape of the screen for the diagnostic file: view names and the sizes of the big
      * ones. No text or description from the screen is ever included.
      */

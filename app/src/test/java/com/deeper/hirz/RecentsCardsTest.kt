@@ -99,6 +99,17 @@ class RecentsCardsTest {
     }
 
     @Test
+    fun aCardWithNoNameIsDescribedWithoutItsWords() {
+        val named = node(card, "task", children = arrayOf(node(Box(140, 410, 400, 480), text = "Photos")))
+        val other = Box(990, 400, 1080, 1900)
+        val unnamed = node(other, "task", children = arrayOf(
+            node(Box(995, 410, 1075, 490), "icon", description = "secret options for WhatsApp"),
+        ))
+        val lines = RecentsCards.unnamed(node(full, "overview_panel", children = arrayOf(named, unnamed)), labels, width, height)
+        assertEquals(listOf("90x1500@990,400 [task,icon d =com.whatsapp]"), lines)
+    }
+
+    @Test
     fun theDiagnosticCarriesNoTextFromTheScreen() {
         val root = node(full, "overview_panel", children = arrayOf(node(card, "task", text = "secret words", description = "more")))
         val text = RecentsCards.describe(root, width, height)
