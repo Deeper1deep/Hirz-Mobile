@@ -110,6 +110,15 @@ jobs:
             adb exec-out screencap -p > "$GITHUB_WORKSPACE/gate-dialog.png"
             adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" > "$GITHUB_WORKSPACE/gate-activity.txt" || true
 
+            # The same gate with the accessibility service off: no cover can exist, so if the
+            # pad shows now, the cover was what hid it.
+            adb shell settings put secure accessibility_enabled 0
+            adb shell settings put secure enabled_accessibility_services ""
+            sleep 3
+            adb shell am start -W -n com.deeper.hirz/com.deeper.hirz.lock.LockGateActivity --es com.deeper.hirz.extra.PACKAGE com.android.settings --eia com.deeper.hirz.extra.BOX 60,420,1020,1780 || true
+            sleep 6
+            adb exec-out screencap -p > "$GITHUB_WORKSPACE/gate-dialog-noservice.png"
+
             adb shell am start -W -n com.deeper.hirz/com.deeper.hirz.lock.LockActivity --es com.deeper.hirz.extra.PACKAGE com.android.settings || true
             sleep 6
             adb exec-out screencap -p > "$GITHUB_WORKSPACE/gate-fallback.png"
