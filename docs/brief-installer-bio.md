@@ -38,6 +38,20 @@ Do not automatically restart a failed or cancelled biometric prompt in a loop. R
 
 Check: Test installer focus changes, repeated accessibility events, failed scans, cancellation, unavailable hardware, kill-switch disabled, corner gesture, duress mode, and face-down state. No duplicate prompts, loops, or unprotected installer exposure.
 
+2.1 Required approach: an Activity, dialog-styled and bounded to the installer's window
+
+The lock that answers a protected system page must be a real Activity, not an overlay drawn by the accessibility service, and it must be presented as a dialog over the installer's own window rather than as a full-screen cover.
+
+- BiometricPrompt needs an Activity to attach to. A cover drawn by the accessibility service can never offer the fingerprint, however it is styled.
+- Forcing the biometric prompt out of the service context is forbidden. Do not use the accessibility service to drive BiometricPrompt, and do not fake an Activity from it.
+- Start the lock as an Activity with a dialog theme (a floating window: Theme.Dialog style, a bounded size, the installer visible behind it), positioned over the installer's window rather than covering the whole display.
+- Keep the existing full-screen lock activity for ordinary locked apps. This is a second presentation of the same lock content, not a replacement, and it shares VerifyPin, the check callback, the decoy rules and the biometric eligibility rules.
+- The dialog lock must still block interaction with the installer behind it: the installer's buttons must not be reachable while it is up, and the code or the fingerprint is the only way through.
+- Keep FLAG_SECURE on the dialog window.
+- If the dialog Activity cannot be shown, fall back to the existing full-screen lock rather than leaving the installer usable.
+
+Check: On the installer, the fingerprint prompt appears over the installer's own window with the installer still visible behind the lock, the dialog is bounded to that window rather than the whole screen, the installer cannot be operated while it is up, and no code path in the service touches BiometricPrompt.
+
 3. Consistent protected-page behaviour
 
 Apply the same biometric-first authentication policy to all HirzState.PROTECTED pages, not just the installer:
@@ -139,6 +153,9 @@ All protected system pages and the app settings gate behave consistently.
 The three designated security-sensitive operations remain PIN-only.
 Automated tests cover eligibility, lifecycle, duplicate prevention, fallback, and all three PIN-only callers.
 Arabic strings are updated wherever prompt copy changes.
+- The protected-page lock is a real Activity, dialog-styled and bounded to the installer's window; the accessibility service never drives BiometricPrompt.
+- The installer stays visible but unusable behind the dialog lock, and the fingerprint prompt attaches to that Activity.
+- If the dialog cannot be shown, the existing full-screen lock takes over; the installer is never left usable.
 
 Implementation constraint: Fix the authentication lifecycle and entry-point coordination, not the protection classification. Do not remove installer packages from HirzState.PROTECTED or weaken isLocked().
 
