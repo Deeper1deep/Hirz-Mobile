@@ -12,7 +12,7 @@ import subprocess
 import time
 
 PKG = 'com.deeper.hirz'
-TARGET = 'com.android.chrome'
+TARGETS = ['com.android.settings', 'com.google.android.youtube']
 PIN = '1234'
 
 
@@ -53,44 +53,45 @@ def tap_node(xml, pattern):
     return False
 
 
-def main():
-    adb('root')
-    adb('wait-for-device', timeout=120)
-    time.sleep(3)
-    sh(f'am force-stop {TARGET}')
+def open_once(target):
+    sh(f'am force-stop {target}')
     time.sleep(2)
-    print('before the open, in front:', top())
-
-    sh(f'am start -W -n {TARGET}/com.google.android.apps.chrome.Main')
+    print(f'--- {target}: before the open, in front:', top())
+    sh(f'am start -W -n {target}/.Settings' if target == 'com.android.settings'
+       else f'am start -W -n {target}/.MainActivity')
     seen = []
-    for _ in range(10):
+    for _ in range(12):
         time.sleep(1)
         seen.append(top())
         if any('hirz' in item for item in seen):
             break
-    print('in front after the cold open, second by second:', seen)
-    print('TRACE ' + sh(f'cat /data/data/{PKG}/files/camera-log/intruder-camera.txt 2>/dev/null '
-                        f'| tail -12').replace('\n', ' | ')[:1200])
-
+    print(f'{target}: in front after the cold open, second by second:', seen)
     if not any('hirz' in item for item in seen):
-        print('VERDICT: no lock screen appeared for a locked app')
+        print(f'VERDICT {target}: no lock screen appeared')
         return
-
     xml = dump()
-    print('lock screen texts:', re.findall(r'(?:text|content-desc)="([^"]+)"', xml)[:20])
+    print(f'{target}: lock screen texts:', re.findall(r'(?:text|content-desc)="([^"]+)"', xml)[:16])
     for digit in PIN:
         tap_node(xml, f'^{digit}\\|')
         time.sleep(0.4)
     tap_node(dump(), 'تأكيد الرمز')
     time.sleep(3)
     after = top()
-    print('in front after the code:', after)
-    if TARGET in after:
-        print('VERDICT: PASS - opened once, landed in the app')
+    print(f'{target}: in front after the code:', after)
+    if target in after:
+        print(f'VERDICT {target}: PASS - opened once, landed in the app')
     else:
-        print('VERDICT: FAIL - after the code he is not in the app')
+        print(f'VERDICT {target}: FAIL - after the code he is not in the app')
+
+
+def main():
+    adb('root')
+    adb('wait-for-device', timeout=120)
+    time.sleep(3)
+    for target in TARGETS:
+        open_once(target)
     print('TRACE ' + sh(f'cat /data/data/{PKG}/files/camera-log/intruder-camera.txt 2>/dev/null '
-                        f'| tail -8').replace('\n', ' | ')[:900])
+                        f'| tail -14').replace('\n', ' | ')[:1400])
 
 
 main()
