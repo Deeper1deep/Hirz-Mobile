@@ -77,7 +77,7 @@ def seed():
     salt = bytes(range(16))
     key = hashlib.pbkdf2_hmac('sha256', PIN.encode(), salt, 120000, 32).hex()
     state = {
-        'lockedApps': ['com.android.settings', 'com.android.chrome'],
+        'locked': ['com.android.settings', 'com.android.chrome'],
         'pinHash': f'pbkdf2$120000${base64.b64encode(salt).decode()}${key}',
         'deadMode': False,
     }
@@ -127,12 +127,15 @@ def main():
     sh(f'pm clear {PKG}')
     sh(f'cmd locale set-app-locales {PKG} --locales ar')
     seed()
-    sh(f'settings put secure enabled_accessibility_services {SERVICE}')
-    sh('settings put secure accessibility_enabled 1')
+    sh(f'settings --user 0 put secure enabled_accessibility_services {SERVICE}')
+    sh('settings --user 0 put secure accessibility_enabled 1')
+    time.sleep(2)
     sh(f'settings put system screen_off_timeout {TIMEOUT_MS}')
     sh('svc power stayon false')
     print('setup: timeout', sh('settings get system screen_off_timeout').strip(),
           '| service', sh('settings get secure enabled_accessibility_services').strip())
+    print('seeded state:', sh(f'cat /data/data/{PKG}/shared_prefs/hirz.state.xml').strip()[:220])
+    print('seeded ui:', sh(f'cat /data/data/{PKG}/shared_prefs/hirz.ui.xml').strip()[:160])
 
     # 1. The lock activity started by hand, as the picture job starts it.
     print('=== 1: lock activity started by hand ===')
