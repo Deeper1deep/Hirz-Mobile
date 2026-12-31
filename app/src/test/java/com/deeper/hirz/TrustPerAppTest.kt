@@ -56,7 +56,7 @@ class TrustPerAppTest {
 
     private fun stored(json: String): HirzStore {
         context.getSharedPreferences("hirz.state", Context.MODE_PRIVATE).edit().putString("state", json).commit()
-        return HirzStore(context)
+        return HirzStore.newInstance(context)
     }
 
     @Test
@@ -84,7 +84,7 @@ class TrustPerAppTest {
         val first = store.current.trustedWifi
         assertEquals(2, first.single().accessPoints.size)
         store.setWifiApps("Home", setOf(bank))
-        val again = HirzStore(context).current
+        val again = HirzStore.newInstance(context).current
         assertEquals(first, again.trustedWifi)
         val raw = context.getSharedPreferences("hirz.state", Context.MODE_PRIVATE).getString("state", null)!!
         assertEquals(2, JSONObject(raw).getInt("schema"))
