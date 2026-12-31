@@ -5,7 +5,10 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
+import android.view.ViewGroup
 import android.view.WindowManager
+import com.deeper.hirz.BuildConfig
+import com.deeper.hirz.system.LockTrace
 
 /**
  * The lock for a protected system window that does not fill the screen: the installer's or
@@ -18,6 +21,8 @@ class LockGateActivity : LockActivity() {
 
     override val fitContent: Boolean get() = true
 
+    override val secure: Boolean get() = !BuildConfig.CAPTURE_FOR_TESTS
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!isFinishing) place(intent)
@@ -26,6 +31,17 @@ class LockGateActivity : LockActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         place(intent)
+    }
+
+    /** Says what is in the window, which a screenshot of a secure window cannot. */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) return
+        window.decorView.post {
+            val content = findViewById<ViewGroup>(android.R.id.content)?.getChildAt(0)
+            val hidden = window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
+            LockTrace.log(this, "gate", "drawn content=${content?.width}x${content?.height} secure=$hidden")
+        }
     }
 
     private fun place(from: Intent) {

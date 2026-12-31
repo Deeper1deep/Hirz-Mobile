@@ -17,6 +17,10 @@ android {
         targetSdk = 35
         versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 12
         versionName = (project.findProperty("versionName") as String?) ?: "0.1.11"
+
+        // Only for a test build made to be screenshotted: the lock dialog drops FLAG_SECURE.
+        // Off unless -PhirzCapture is passed; no release workflow passes it.
+        buildConfigField("boolean", "CAPTURE_FOR_TESTS", "${project.hasProperty("hirzCapture")}")
     }
 
     signingConfigs {

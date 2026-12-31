@@ -106,6 +106,9 @@ open class LockActivity : ComponentActivity() {
         private set
 
     /** True where the window is small and the lock screen is drawn to fit it. */
+    /** Android hides a secure window from screenshots: it comes out black. */
+    protected open val secure: Boolean get() = true
+
     protected open val fitContent: Boolean get() = false
 
     /** Wrong codes on this screen, for the black screen and the one photo. */
@@ -150,7 +153,7 @@ open class LockActivity : ComponentActivity() {
         }
         // No screenshot and no picture in the recent apps list: the code, the decoy and
         // the black screen are all this one window.
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         showOverKeyguard()
         enableEdgeToEdge()
         targetPackage = intent.getStringExtra(EXTRA_PACKAGE).orEmpty()
