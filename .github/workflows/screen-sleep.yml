@@ -50,7 +50,6 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             adb install -r gate/sleep/hirz.apk
-            python3 scripts/app-pictures.py
             python3 scripts/screen-sleep.py
 
       - uses: actions/upload-artifact@v4
