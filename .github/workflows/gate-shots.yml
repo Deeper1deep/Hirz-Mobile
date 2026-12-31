@@ -111,11 +111,15 @@ jobs:
             sleep 2
             adb exec-out screencap -p > "$GITHUB_WORKSPACE/gate-dialog.png"
             adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" > "$GITHUB_WORKSPACE/gate-activity.txt" || true
+            # The app's own trace file says what it decided and whether it drew.
+            adb root; adb wait-for-device
+            adb pull /data/data/com.deeper.hirz/files/camera-log/intruder-camera.txt "$GITHUB_WORKSPACE/gate-trace.txt" || true
+            tail -40 "$GITHUB_WORKSPACE/gate-trace.txt" || true
 
             # The same gate with the accessibility service off: no cover can exist, so if the
             # pad shows now, the cover was what hid it.
             adb shell settings put secure accessibility_enabled 0
-            adb shell settings put secure enabled_accessibility_services ""
+            adb shell settings delete secure enabled_accessibility_services || true
             sleep 3
             adb shell am start -W -n com.deeper.hirz/com.deeper.hirz.lock.LockGateActivity --es com.deeper.hirz.extra.PACKAGE com.android.settings --eia com.deeper.hirz.extra.BOX 60,420,1020,1780 || true
             sleep 6
