@@ -62,9 +62,11 @@ def main():
     adb('wait-for-device', timeout=120)
     time.sleep(3)
     # The app is already open and unlocked by the setup pass that ran before this one.
-    for _ in range(3):
-        sh('input keyevent 4')
-        time.sleep(1.5)
+    # Its own back arrow, not the system one: the system one leaves the app altogether.
+    for _ in range(4):
+        xml = dump()
+        if not tap(xml, '^رجوع\\|', scrolls=0):
+            break
     xml = dump()
     if 'أدخل الرمز' in xml or 'الرمز غير صحيح' in xml:
         print('ABOUT: the app is on its own lock screen, so it cannot be walked here')
