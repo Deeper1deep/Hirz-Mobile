@@ -19,6 +19,9 @@ import java.security.SecureRandom
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Locale
+import com.deeper.hirz.lock.TrustedAccessPoint
+import com.deeper.hirz.lock.TrustedWifi
+import com.deeper.hirz.lock.WifiIdentity
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
@@ -27,6 +30,8 @@ data class TrustedPlace(
     val latitude: Double,
     val longitude: Double,
     val radiusMeters: Float = 150f,
+    /** The locked apps this place opens. None until he picks them. */
+    val packageNames: Set<String> = emptySet(),
 )
 
 /**
@@ -85,7 +90,7 @@ data class HirzState(
     val hideIcon: Boolean = false,
     val deadMode: Boolean = true,
     val uninstallGuard: Boolean = false,
-    val trustedWifi: Set<String> = emptySet(),
+    val trustedWifi: List<TrustedWifi> = emptyList(),
     val places: List<TrustedPlace> = emptyList(),
     val windows: List<TimeWindow> = emptyList(),
     /** Locked apps whose notifications are left as they are. */
@@ -188,7 +193,7 @@ class HirzStore private constructor(context: Context) {
                 hideIcon = json.optBoolean("hideIcon", false),
                 deadMode = json.optBoolean("deadMode", true),
                 uninstallGuard = json.optBoolean("uninstallGuard", false),
-                trustedWifi = json.optJSONArray("trustedWifi")?.toStringSet() ?: emptySet(),
+                trustedWifi = readWifi(json.optJSONArray("trustedWifi")),
                 places = json.optJSONArray("places")?.let { array ->
                     (0 until array.length()).map { i ->
                         val item = array.getJSONObject(i)
@@ -197,6 +202,7 @@ class HirzStore private constructor(context: Context) {
                             latitude = item.optDouble("lat"),
                             longitude = item.optDouble("lng"),
                             radiusMeters = item.optDouble("radius", 150.0).toFloat(),
+                            packageNames = item.optJSONArray("apps")?.toStringSet() ?: emptySet(),
                         )
                     }
                 } ?: emptyList(),
@@ -258,7 +264,8 @@ class HirzStore private constructor(context: Context) {
             put("hideIcon", next.hideIcon)
             put("deadMode", next.deadMode)
             put("uninstallGuard", next.uninstallGuard)
-            put("trustedWifi", JSONArray(next.trustedWifi.toList()))
+            put("schema", SCHEMA)
+            put("trustedWifi", writeWifi(next.trustedWifi))
             put("places", JSONArray().apply {
                 next.places.forEach { place ->
                     put(JSONObject().apply {
@@ -266,6 +273,7 @@ class HirzStore private constructor(context: Context) {
                         put("lat", place.latitude)
                         put("lng", place.longitude)
                         put("radius", place.radiusMeters.toDouble())
+                        put("apps", JSONArray(place.packageNames.toList()))
                     })
                 }
             })
@@ -662,8 +670,26 @@ class HirzStore private constructor(context: Context) {
         return update { it.copy(decoyIdleSeconds = seconds) }
     }
 
-    fun trustWifi(ssid: String, trusted: Boolean) = update {
-        it.copy(trustedWifi = if (trusted) it.trustedWifi + ssid else it.trustedWifi - ssid)
+    /**
+     * Saves the access point the phone is on, under its network's name. Other access points
+     * of that name and the apps chosen for it are kept.
+     */
+    fun verifyAccessPoint(current: WifiIdentity) = update { state ->
+        val old = state.trustedWifi.find { it.ssid == current.ssid }
+        val points = old?.accessPoints.orEmpty()
+            .filterNot { it.bssid == current.accessPoint.bssid } + current.accessPoint
+        val next = TrustedWifi(current.ssid, points, old?.packageNames.orEmpty())
+        state.copy(
+            trustedWifi = if (old == null) state.trustedWifi + next else state.trustedWifi.map { if (it === old) next else it },
+        )
+    }
+
+    fun setWifiApps(ssid: String, packageNames: Set<String>) = update { state ->
+        state.copy(trustedWifi = state.trustedWifi.map { if (it.ssid == ssid) it.copy(packageNames = packageNames) else it })
+    }
+
+    fun removeWifi(ssid: String) = update { state ->
+        state.copy(trustedWifi = state.trustedWifi.filterNot { it.ssid == ssid })
     }
 
     fun addPlace(place: TrustedPlace) = update { it.copy(places = it.places + place) }
@@ -676,9 +702,6 @@ class HirzStore private constructor(context: Context) {
     fun removePlaceAt(index: Int) = update {
         it.copy(places = it.places.filterIndexed { i, _ -> i != index })
     }
-
-    /** Renaming keeps the network trusted under its corrected name. */
-    fun renameWifi(old: String, new: String) = update { it.copy(trustedWifi = it.trustedWifi - old + new) }
 
     /** A window replaces any identical one, so repeated taps cannot pile up. */
     fun addWindow(window: TimeWindow) = update { it.copy(windows = it.windows - window + window) }
@@ -760,5 +783,46 @@ class HirzStore private constructor(context: Context) {
 
         /** A second, independent instance: used by tests to prove data survives. */
         fun newInstance(context: Context): HirzStore = HirzStore(context)
+    }
+}
+
+/** The version of the saved state. 2: networks carry access points, and each trust names its apps. */
+private const val SCHEMA = 2
+
+/**
+ * Up to version 1 a network was saved as a bare name. Such a name is kept for him to see,
+ * with no access point and no apps, so it opens nothing until he verifies it again.
+ */
+private fun readWifi(array: JSONArray?): List<TrustedWifi> {
+    if (array == null) return emptyList()
+    return (0 until array.length()).mapNotNull { i ->
+        val item = array.optJSONObject(i)
+            ?: return@mapNotNull array.optString(i).takeIf { it.isNotEmpty() }?.let { TrustedWifi(it, emptyList(), emptySet()) }
+        val points = item.optJSONArray("aps")
+        TrustedWifi(
+            ssid = item.optString("ssid").takeIf { it.isNotEmpty() } ?: return@mapNotNull null,
+            accessPoints = (0 until (points?.length() ?: 0)).mapNotNull { j ->
+                val point = points!!.optJSONObject(j) ?: return@mapNotNull null
+                val bssid = point.optString("bssid").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                TrustedAccessPoint(bssid, point.optInt("security", -1))
+            },
+            packageNames = item.optJSONArray("apps")?.toStringSet() ?: emptySet(),
+        )
+    }
+}
+
+private fun writeWifi(networks: List<TrustedWifi>): JSONArray = JSONArray().apply {
+    networks.forEach { network ->
+        put(
+            JSONObject()
+                .put("ssid", network.ssid)
+                .put("apps", JSONArray(network.packageNames.toList()))
+                .put(
+                    "aps",
+                    JSONArray().apply {
+                        network.accessPoints.forEach { put(JSONObject().put("bssid", it.bssid).put("security", it.securityType)) }
+                    },
+                ),
+        )
     }
 }

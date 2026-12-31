@@ -198,9 +198,9 @@ class HirzLogicTest {
 
     @Test
     fun noTrustedNetworkMeansNoBypass() {
-        val state = HirzState(trustedWifi = emptySet())
-        assertFalse(Trust.onTrustedWifi(context, state))
-        assertFalse(Trust.atTrustedPlace(context, state))
+        val state = HirzState(trustedWifi = emptyList())
+        assertFalse(Trust.onTrustedWifi(context, state, "com.example.bank"))
+        assertFalse(Trust.atTrustedPlace(context, state, "com.example.bank"))
     }
 }
 

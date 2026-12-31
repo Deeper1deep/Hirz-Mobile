@@ -83,7 +83,8 @@ abstract class Screens(
     private fun fill() {
         store.setLocked(CHAT, true)
         store.setLocked(BANK, true)
-        store.trustWifi("Home 5G", true)
+        store.verifyAccessPoint(com.deeper.hirz.lock.WifiIdentity.of("Home 5G", "aa:bb:cc:00:00:01", 2)!!)
+        store.setWifiApps("Home 5G", setOf("com.android.settings"))
         store.addPlace(TrustedPlace("Office", 30.0, 31.0))
         store.addWindow(TimeWindow(CHAT, 22 * 60, 60, days = 0b0011111))
         store.addWindow(TimeWindow(BANK, 9 * 60, 17 * 60))

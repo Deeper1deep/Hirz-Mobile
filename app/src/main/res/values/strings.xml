@@ -110,19 +110,12 @@
     <string name="wifi_current">Current network</string>
     <string name="wifi_unknown">No network name</string>
     <string name="wifi_unknown_why">Connect to Wi-Fi, allow location and turn location on.</string>
-    <string name="wifi_current_trusted">Trusted. Locked apps open without a code.</string>
     <string name="wifi_current_untrusted">Not trusted</string>
-    <string name="wifi_trust">Trust this network</string>
     <string name="wifi_saved">Saved networks</string>
     <string name="wifi_empty_title">No trusted networks</string>
     <string name="wifi_empty_body">Your code is asked for on every network.</string>
-    <string name="wifi_connected">Connected now</string>
-    <string name="wifi_trusted">Trusted</string>
-    <string name="wifi_add_by_name">Add by name</string>
-    <string name="wifi_name">Network name</string>
-    <string name="wifi_name_exact">Exactly as the phone shows it</string>
     <string name="wifi_remove_body">Your code will be asked for on this network again.</string>
-    <string name="wifi_rule">While connected to a saved name. Hirz checks the name only, and another network can use the same name.</string>
+    <string name="wifi_rule">Hirz checks the network name, the access point and the security type. The name alone is never enough, so a mesh or extender may need each access point verified.</string>
     <string name="location_needed">Location permission needed</string>
     <string name="edit_named">Edit %1$s</string>
     <string name="remove_named">Remove %1$s</string>
@@ -146,7 +139,7 @@
     <string name="place_radius">Radius %1$s m</string>
     <string name="place_move_here">Move to where I am now</string>
     <string name="place_remove_body">Your code will be asked for there again.</string>
-    <string name="places_rule">Only with a position under 2 minutes old and accurate to 200 m. Otherwise your code is asked for.</string>
+    <string name="places_rule">Only with a position under 2 minutes old and accurate to 200 m. If it cannot be checked, the app stays locked.</string>
     <string name="locating">Finding your position…</string>
     <string name="schedules_title">Schedules</string>
     <string name="schedules_subtitle">Hours when an app opens without a code.</string>
@@ -420,5 +413,27 @@
     <plurals name="minutes">
         <item quantity="one">%1$d minute</item>
         <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <string name="wifi_reverify">Needs verification</string>
+    <string name="wifi_verify_current">Verify this access point</string>
+    <string name="wifi_verified">Verified access point</string>
+    <string name="wifi_unknown_bssid">The access point cannot be checked. Allow precise location.</string>
+    <string name="wifi_unreadable">Its access point or security type cannot be read, so it opens nothing.</string>
+    <string name="wifi_new_access_point">A new access point for this name. Verify it to add it.</string>
+    <string name="trust_no_apps">No apps chosen</string>
+    <string name="trust_apps_named">Apps for %1$s</string>
+    <string name="trust_apps_title">Allowed apps</string>
+    <string name="trust_apps_selected">%1$d selected</string>
+    <string name="trust_apps_select_all_locked">Select all protected apps</string>
+    <string name="trust_apps_not_protected">Not protected</string>
+    <string name="places_location_mock">The location could not be verified</string>
+    <string name="places_location_mock_message">Hirz found that the location given is simulated. It will not be used to open apps.</string>
+    <plurals name="access_points">
+        <item quantity="one">%d access point</item>
+        <item quantity="other">%d access points</item>
+    </plurals>
+    <plurals name="trust_apps">
+        <item quantity="one">%d app</item>
+        <item quantity="other">%d apps</item>
     </plurals>
 </resources>

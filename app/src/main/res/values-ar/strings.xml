@@ -110,19 +110,12 @@
     <string name="wifi_current">الشبكة الحالية</string>
     <string name="wifi_unknown">لا يوجد اسم شبكة</string>
     <string name="wifi_unknown_why">اتصل بشبكة Wi-Fi واسمح بالموقع وشغّله.</string>
-    <string name="wifi_current_trusted">موثوقة. تُفتح التطبيقات المقفلة دون رمز.</string>
     <string name="wifi_current_untrusted">غير موثوقة</string>
-    <string name="wifi_trust">الوثوق بهذه الشبكة</string>
     <string name="wifi_saved">الشبكات المحفوظة</string>
     <string name="wifi_empty_title">لا توجد شبكات موثوقة</string>
     <string name="wifi_empty_body">يُطلب رمزك على كل الشبكات.</string>
-    <string name="wifi_connected">متصل الآن</string>
-    <string name="wifi_trusted">موثوقة</string>
-    <string name="wifi_add_by_name">إضافة بالاسم</string>
-    <string name="wifi_name">اسم الشبكة</string>
-    <string name="wifi_name_exact">كما يظهر في الهاتف تمامًا</string>
     <string name="wifi_remove_body">سيُطلب رمزك على هذه الشبكة من جديد.</string>
-    <string name="wifi_rule">أثناء الاتصال بشبكة تحمل اسمًا محفوظًا. يتحقق حِرز من الاسم فقط، ويمكن لشبكة أخرى استخدام الاسم نفسه.</string>
+    <string name="wifi_rule">يتحقق حِرز من اسم الشبكة ونقطة الوصول ونوع الحماية. لا يكفي تشابه اسم الشبكة وحده، وقد تحتاج إلى توثيق نقاط وصول إضافية في الشبكات المتداخلة أو أجهزة التقوية.</string>
     <string name="location_needed">مطلوب إذن الموقع</string>
     <string name="edit_named">تعديل %1$s</string>
     <string name="remove_named">إزالة %1$s</string>
@@ -146,7 +139,7 @@
     <string name="place_radius">نطاق %1$s م</string>
     <string name="place_move_here">انقله إلى موقعي الحالي</string>
     <string name="place_remove_body">سيُطلب رمزك هناك من جديد.</string>
-    <string name="places_rule">فقط بقراءة لم يمضِ عليها دقيقتان ودقتها 200 م أو أفضل. وإلا يُطلب رمزك.</string>
+    <string name="places_rule">فقط بقراءة لم يمضِ عليها دقيقتان ودقتها 200 م أو أفضل. وإذا تعذّر التحقق، يظل التطبيق مقفلاً.</string>
     <string name="locating">جارٍ تحديد موقعك…</string>
     <string name="schedules_title">الجداول</string>
     <string name="schedules_subtitle">ساعات يُفتح فيها التطبيق دون رمز.</string>
@@ -454,5 +447,35 @@
         <item quantity="few">%1$d دقائق</item>
         <item quantity="many">%1$d دقيقة</item>
         <item quantity="other">%1$d دقيقة</item>
+    </plurals>
+    <string name="wifi_reverify">تحتاج إعادة التوثيق</string>
+    <string name="wifi_verify_current">توثيق نقطة الوصول الحالية</string>
+    <string name="wifi_verified">نقطة وصول موثّقة</string>
+    <string name="wifi_unknown_bssid">تعذّر التحقق من نقطة الوصول. اسمح بالموقع الدقيق.</string>
+    <string name="wifi_unreadable">تعذّر قراءة نقطة الوصول أو نوع الحماية. لن يتم تجاوز القفل.</string>
+    <string name="wifi_new_access_point">نقطة وصول جديدة لهذا الاسم. وثّقها لإضافتها.</string>
+    <string name="trust_no_apps">لم يتم اختيار تطبيقات</string>
+    <string name="trust_apps_named">تطبيقات %1$s</string>
+    <string name="trust_apps_title">التطبيقات المسموح بها</string>
+    <string name="trust_apps_selected">%1$d محدد</string>
+    <string name="trust_apps_select_all_locked">اختيار كل التطبيقات المحمية</string>
+    <string name="trust_apps_not_protected">غير محمي</string>
+    <string name="places_location_mock">تعذّر التحقق من الموقع</string>
+    <string name="places_location_mock_message">اكتشف حِرز أن الموقع المقدم تجريبي أو غير حقيقي. لن يتم استخدامه لفتح التطبيقات تلقائيًا.</string>
+    <plurals name="access_points">
+        <item quantity="zero">لا نقاط وصول</item>
+        <item quantity="one">نقطة وصول</item>
+        <item quantity="two">نقطتا وصول</item>
+        <item quantity="few">%d نقاط وصول</item>
+        <item quantity="many">%d نقطة وصول</item>
+        <item quantity="other">%d نقطة وصول</item>
+    </plurals>
+    <plurals name="trust_apps">
+        <item quantity="zero">لا تطبيقات</item>
+        <item quantity="one">تطبيق واحد</item>
+        <item quantity="two">تطبيقان</item>
+        <item quantity="few">%d تطبيقات</item>
+        <item quantity="many">%d تطبيقًا</item>
+        <item quantity="other">%d تطبيق</item>
     </plurals>
 </resources>
