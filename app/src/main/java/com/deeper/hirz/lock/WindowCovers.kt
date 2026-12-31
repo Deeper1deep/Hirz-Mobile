@@ -98,27 +98,9 @@ class WindowCovers(private val service: AccessibilityService) {
     @VisibleForTesting
     internal var placed: (View, WindowBox) -> Boolean = ::onTheGlass
 
-    fun apply(
-        targets: List<CoverTarget>,
-        screenWidth: Int,
-        screenHeight: Int,
-        wholeFor: (String) -> Boolean = { false },
-    ) {
+    fun apply(targets: List<CoverTarget>, screenWidth: Int, screenHeight: Int) {
         screen = WindowBox(0, 0, screenWidth, screenHeight)
-        // The apps that gate the phone itself - the settings, the installer, the permission
-        // controller - always get the ordinary lock screen over the whole display, whatever
-        // shape their own window happens to have. Their windows are often dialogs, and a
-        // dialog-sized cover would shrink the lock screen into a corner of itself.
-        val gate = targets.map { it.packageName }.filter(wholeFor).toSet()
-        val keepWhole = gate + whole
-        sheets.keys.filter { it.startsWith(WHOLE) && it.removePrefix(WHOLE) !in keepWhole }.forEach(::take)
-        gate.forEach { name ->
-            val key = WHOLE + name
-            if (sheets[key] == null) add(key, name, screen)
-        }
-        val wanted = targets
-            .filterNot { it.packageName in whole || it.packageName in gate }
-            .associateBy { key(it) }
+        val wanted = targets.filterNot { it.packageName in whole }.associateBy { key(it) }
         sheets.keys.filter { !it.startsWith(WHOLE) && it !in wanted }.forEach(::take)
         wanted.forEach { (key, target) ->
             val box = clamp(target.box)
@@ -354,7 +336,9 @@ class WindowCovers(private val service: AccessibilityService) {
             }
             HirzTheme(darkTheme = dark) {
                 BoxWithConstraints(Modifier.fillMaxSize()) {
-                    // A small window gets the whole lock screen drawn smaller, down to a limit.
+                    // A small window - a dialog, a pop-up - gets the whole lock screen drawn
+                    // smaller. The fallback panel is only for a window too small to show a pad
+                    // at all; anything bigger has to give him the keypad and the fingerprint.
                     val scale = minOf(maxWidth / 360.dp, maxHeight / 640.dp, 1f)
                     if (scale < SMALLEST && !isWhole && !expanded) {
                         Box(Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.Center) {
@@ -436,7 +420,7 @@ class WindowCovers(private val service: AccessibilityService) {
         const val FLAP_MS = 3_000L
         const val FLAP_LIMIT = 3
         const val SLACK = 8
-        const val SMALLEST = 0.6f
+        const val SMALLEST = 0.3f
         const val FLAGS = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
             WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
