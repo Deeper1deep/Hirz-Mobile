@@ -127,15 +127,33 @@ class ZeroGraceTest {
         }
     }
 
+    private fun openTheLockScreenAndUnlock(service: HirzAccessibilityService) {
+        ActivityScenario.launch<LockActivity>(
+            Intent(context, LockActivity::class.java).putExtra(LockActivity.EXTRA_PACKAGE, bank),
+        ).use {
+            service.front(bank)
+            compose.onNodeWithTag("code-field").performTextInput("147258")
+            compose.onNodeWithTag("code-field").performImeAction()
+            compose.waitForIdle()
+        }
+    }
+
     @Test
     fun withNoGraceTheLockDoesNotComeBackOnTheAppHeJustUnlocked() {
         val service = service()
         service.front(bank)
         assertEquals(bank, starts().lastOrNull()?.getStringExtra(LockActivity.EXTRA_PACKAGE))
-        unlockTheLockScreen()
-        // The app comes to the front, which is what used to raise the lock again at once.
-        service.windowsChanged(WindowRecord(2, WindowKind.APPLICATION, bank, whole, layer = 2, active = true))
-        pass(900) // the recheck after the lock screen leaves
+        ActivityScenario.launch<LockActivity>(
+            Intent(context, LockActivity::class.java).putExtra(LockActivity.EXTRA_PACKAGE, bank),
+        ).use {
+            // The lock screen is in front, so the service remembers what it was covering.
+            service.front(bank)
+            compose.onNodeWithTag("code-field").performTextInput("147258")
+            compose.onNodeWithTag("code-field").performImeAction()
+            compose.waitForIdle()
+        }
+        // What used to raise the lock again the moment the lock screen closed.
+        pass(900)
         assertTrue(
             "the lock must not come back on the app he just unlocked",
             starts().isEmpty(),
