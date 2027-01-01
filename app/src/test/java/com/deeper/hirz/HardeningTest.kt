@@ -336,14 +336,35 @@ class HardeningTest {
         assertNull(manager.getNotificationChannel("hirz_hidden"))
     }
 
-    // 10. Not every broadcast may bring Hirz forward.
+    // 10. Not every broadcast may bring Hirz forward, and the dialer is asked for nothing.
+    //
+    // This test used to require BROADCAST_SMS of the sender. That permission is not held by
+    // every dialer, and with the icon hidden the dial code is the only way in, so the check
+    // was a lockout waiting to happen. What is kept is the code itself: any other broadcast
+    // still opens nothing.
 
     @Test
-    fun theDialCodeReceiverAsksSomethingOfItsSender() {
+    fun theDialCodeReceiverAsksNothingOfItsSenderAndOpensOnlyForTheCode() {
         val info = context.packageManager.getReceiverInfo(ComponentName(context, SecretCodeReceiver::class.java), 0)
-        assertNotNull(info.permission)
+        assertNull("a permission the dialer may not hold would close the last way in", info.permission)
         SecretCodeReceiver().onReceive(context, Intent("com.example.anything"))
         assertFalse(started())
+        SecretCodeReceiver().onReceive(
+            context,
+            Intent(
+                "android.provider.Telephony.SECRET_CODE",
+                android.net.Uri.parse("android_secret_code://1234"),
+            ),
+        )
+        assertFalse(started())
+        SecretCodeReceiver().onReceive(
+            context,
+            Intent(
+                "android.provider.Telephony.SECRET_CODE",
+                android.net.Uri.parse("android_secret_code://4479"),
+            ),
+        )
+        assertEquals(MainActivity::class.java.name, starts().singleOrNull()?.component?.className)
     }
 
     // 12. The code is checked off the main thread, the lockout is held in memory, reports stay private.
