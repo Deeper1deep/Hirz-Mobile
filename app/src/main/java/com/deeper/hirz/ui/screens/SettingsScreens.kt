@@ -76,7 +76,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 
-private val graceOptions = listOf(15, 30, 60, 120, 300)
+// Zero is "immediately": the guard treats a grace that has already expired as no grace at
+// all, so the lock comes back the moment he leaves the app.
+internal val graceOptions = listOf(0, 15, 30, 60, 120, 300)
 
 private fun themeLabel(mode: ThemeMode) = when (mode) {
     ThemeMode.SYSTEM -> R.string.theme_system
@@ -90,10 +92,10 @@ private fun languageLabel(mode: LanguageMode) = when (mode) {
     LanguageMode.SYSTEM -> R.string.language_system
 }
 
-internal fun graceLabel(context: Context, seconds: Int): String = if (seconds < 60) {
-    context.resources.getQuantityString(R.plurals.seconds, seconds, seconds)
-} else {
-    context.resources.getQuantityString(R.plurals.minutes, seconds / 60, seconds / 60)
+internal fun graceLabel(context: Context, seconds: Int): String = when {
+    seconds <= 0 -> context.getString(R.string.grace_immediately)
+    seconds < 60 -> context.resources.getQuantityString(R.plurals.seconds, seconds, seconds)
+    else -> context.resources.getQuantityString(R.plurals.minutes, seconds / 60, seconds / 60)
 }
 
 private fun decoyCountLabel(context: Context, count: Int): String =
