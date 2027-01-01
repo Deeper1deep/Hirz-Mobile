@@ -1,5 +1,6 @@
 package com.deeper.hirz
 
+import com.deeper.hirz.system.Health
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import com.deeper.hirz.system.Wallpaper
@@ -77,9 +78,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        // Opening Hirz is what ends the pause after repeated crashes.
-        CrashGuard.appOpened(this)
         Session.onAppResumed()
+        CrashGuard.run(this, "health check") { Health.check(this) }
     }
 
     override fun onStop() {

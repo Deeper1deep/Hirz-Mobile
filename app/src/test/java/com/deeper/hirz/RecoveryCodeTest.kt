@@ -40,7 +40,7 @@ class RecoveryCodeTest {
         store.resetPinAfterRecovery("5678")
         assertNull(store.current.recoveryHash)
         assertFalse(store.verifyRecoveryCode(code))
-        assertTrue(store.verifyOrSetPin("5678"))
+        assertTrue(store.verifyPin("5678"))
     }
 
     @Test
@@ -49,6 +49,6 @@ class RecoveryCodeTest {
         repeat(5) { store.verifyRecoveryCode("0000-0000-0000") }
         assertTrue(store.lockoutRemainingMs() > 0)
         assertFalse(store.verifyRecoveryCode(code))
-        assertFalse(store.verifyOrSetPin("1234"))
+        assertFalse(store.verifyPin("1234"))
     }
 }

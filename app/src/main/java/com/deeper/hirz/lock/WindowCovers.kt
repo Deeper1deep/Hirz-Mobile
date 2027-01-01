@@ -90,6 +90,12 @@ class WindowCovers(private val service: AccessibilityService) {
 
     val isUp: Boolean get() = sheets.isNotEmpty()
 
+    /** Raises the lock screen itself, for an app no sheet can be confirmed over. */
+    var raise: (String) -> Unit = {}
+
+    /** True while that lock screen is showing or on its way. */
+    var held: (String) -> Boolean = { false }
+
     /** Where each sheet is, for the tests. */
     @VisibleForTesting
     internal fun boxes(): Map<String, WindowBox> = sheets.values.associate { it.packageName to it.shownBox() }
@@ -100,7 +106,7 @@ class WindowCovers(private val service: AccessibilityService) {
 
     fun apply(targets: List<CoverTarget>, screenWidth: Int, screenHeight: Int) {
         screen = WindowBox(0, 0, screenWidth, screenHeight)
-        val wanted = targets.filterNot { it.packageName in whole }.associateBy { key(it) }
+        val wanted = targets.filterNot { it.packageName in whole || held(it.packageName) }.associateBy { key(it) }
         sheets.keys.filter { !it.startsWith(WHOLE) && it !in wanted }.forEach(::take)
         wanted.forEach { (key, target) ->
             val box = clamp(target.box)
@@ -148,7 +154,10 @@ class WindowCovers(private val service: AccessibilityService) {
             up = true
             check(sheet)
         }
-        if (!up) return fail(packageName)
+        if (!up) {
+            if (key.startsWith(WHOLE)) return giveUp(packageName)
+            return fail(packageName)
+        }
         // Once until it is unlocked or left, however often the sheet is put back.
         if (logged.add(packageName)) store.logAsync(ActivityEntry.Kind.AUTO_LOCK, packageName)
     }
@@ -184,6 +193,14 @@ class WindowCovers(private val service: AccessibilityService) {
         if (!whole.add(packageName)) return
         home()
         add(WHOLE + packageName, packageName, screen)
+    }
+
+    /** Not even the whole-screen sheet holds: the lock screen takes over. */
+    private fun giveUp(packageName: String) {
+        sheets.filterValues { it.packageName == packageName }.keys.toList().forEach(::take)
+        whole.remove(packageName)
+        added.remove(packageName)
+        CrashGuard.run(service, "window cover fallback") { raise(packageName) }
     }
 
     private fun home() {
@@ -257,7 +274,9 @@ class WindowCovers(private val service: AccessibilityService) {
         val root = Root()
 
         val verify = Runnable {
-            if (!isWhole && !placed(root, shownBox())) fail(packageName)
+            if (!placed(root, shownBox())) {
+                if (isWhole) giveUp(packageName) else fail(packageName)
+            }
         }
 
         init {

@@ -156,7 +156,6 @@ fun NotificationsScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}, 
     val request = rememberAccessRequest { tick++ }
     val resumed = rememberOnResume { System.nanoTime() }
     val listener = remember(tick, resumed) { Access.NOTIFICATION_ACCESS.granted(context) }
-    val post = remember(tick, resumed) { Access.POST_NOTIFICATIONS.granted(context) }
     val count = state.lockedApps.size
 
     HirzPage(
@@ -183,20 +182,12 @@ fun NotificationsScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}, 
                 onAction = { request(Access.NOTIFICATION_ACCESS) },
             )
         }
-        if (state.hideNotificationContent && !post) {
-            HirzBanner(
-                stringResource(R.string.notifications_no_post),
-                tone = Tone.DANGER,
-                action = stringResource(R.string.action_allow),
-                onAction = { request(Access.POST_NOTIFICATIONS) },
-            )
-        }
         SectionTitle(stringResource(R.string.notifications_preview))
         HirzCard {
             HirzRow(
                 title = stringResource(R.string.notifications_preview_app),
                 subtitle = stringResource(
-                    if (state.hideNotificationContent) R.string.notif_hidden_text else R.string.notifications_preview_shown,
+                    if (state.hideNotificationContent) R.string.notifications_preview_removed else R.string.notifications_preview_shown,
                 ),
                 icon = R.drawable.ic_bell,
                 tone = Tone.ACCENT,

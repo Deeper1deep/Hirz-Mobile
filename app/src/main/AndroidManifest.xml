@@ -11,7 +11,7 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
-    <uses-permission android:name="android.permission.USE_FINGERPRINT" android:maxSdkVersion="28" />
+    <uses-permission android:name="android.permission.USE_FINGERPRINT" android:maxSdkVersion="29" />
     <!-- Reading the name of the connected Wi-Fi, for trusted networks. Android refuses that without this. -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -81,6 +81,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- The hourly look at whether protection is running. -->
+        <receiver
+            android:name=".HealthReceiver"
+            android:exported="false" />
+
         <!-- The lock itself, drawn over the app the user just opened. -->
         <activity
             android:name=".lock.LockActivity"
@@ -143,9 +148,11 @@
         </service>
 
         <!-- Feature 1: *#*#4479#*#* opens the app when the launcher icon is gone. -->
+        <!-- Exported for the telephony process only: see SecretCodeReceiver. -->
         <receiver
             android:name=".SecretCodeReceiver"
-            android:exported="true">
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
             <intent-filter>
                 <action android:name="android.provider.Telephony.SECRET_CODE" />
                 <data

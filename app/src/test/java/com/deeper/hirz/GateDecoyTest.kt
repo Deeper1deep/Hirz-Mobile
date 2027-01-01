@@ -53,6 +53,7 @@ class GateDecoyTest {
 
     @Before
     fun setUp() {
+        com.deeper.hirz.ui.auth.codeDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
         store.reset()
         store.setPin("1234")
         store.setDecoyEnabled(true)

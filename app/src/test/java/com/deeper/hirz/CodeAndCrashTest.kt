@@ -52,12 +52,13 @@ class CodeAndCrashTest {
 
     @Before
     fun setUp() {
+        com.deeper.hirz.ui.auth.codeDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
         store = HirzStore.get(context)
         store.reset()
         store.setDeadMode(false)
         store.setLocked(bank, true)
         CrashGuard.clock = { now }
-        CrashGuard.appOpened(context)
+        context.getSharedPreferences("hirz.crash", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         CrashGuard.forgetReported()
         LockGuard.lockAll()
         LockPresence.left()
@@ -66,7 +67,7 @@ class CodeAndCrashTest {
     @After
     fun tearDown() {
         LockActivity.faultForTest = null
-        CrashGuard.appOpened(context)
+        context.getSharedPreferences("hirz.crash", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         store.reset()
     }
 
@@ -149,28 +150,29 @@ class CodeAndCrashTest {
     }
 
     @Test
-    fun threeCrashesInAMinutePauseTheLockUntilHirzIsOpened() {
+    fun threeCrashesInAMinuteTellTheOwnerAndLeaveTheLockOn() {
+        shadowOf(context).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         CrashGuard.countCrash(context)
         now += 30_000
         CrashGuard.countCrash(context)
         now += 31_000
         CrashGuard.countCrash(context) // the first is more than a minute old
-        assertFalse(CrashGuard.isPaused(context))
-        assertTrue(asksFor(bank))
+        assertNull(notifications().getNotification(1101))
         CrashGuard.countCrash(context)
-        assertTrue(CrashGuard.isPaused(context))
-        assertFalse(asksFor(bank))
-        lockScreen().use { assertEquals(androidx.lifecycle.Lifecycle.State.DESTROYED, it.state) }
-        CrashGuard.appOpened(context)
+        assertNotNull(notifications().getNotification(1101))
+        assertTrue(CrashGuard.hasTrouble(context))
         assertTrue(asksFor(bank))
+        CrashGuard.dismiss(context)
+        assertFalse(CrashGuard.hasTrouble(context))
     }
 
     @Test
-    fun aLockScreenThatFailsStepsAsideAndSaysSo() {
+    fun aLockScreenThatFailsGoesHomeAndSaysSo() {
         shadowOf(context).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         LockActivity.faultForTest = { throw IllegalStateException("broken") }
         lockScreen().use { assertEquals(androidx.lifecycle.Lifecycle.State.DESTROYED, it.state) }
-        assertTrue(LockGuard.isUnlocked(bank))
+        assertFalse(LockGuard.isUnlocked(bank))
+        assertTrue(CrashGuard.hasTrouble(context))
         assertNotNull(notifications().getNotification(1100))
     }
 

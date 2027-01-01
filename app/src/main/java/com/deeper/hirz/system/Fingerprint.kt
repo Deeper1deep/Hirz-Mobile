@@ -14,25 +14,21 @@ import androidx.annotation.VisibleForTesting
 import com.deeper.hirz.R
 
 /**
- * The fingerprint check, straight from the platform: the system's own prompt on
- * Android 9 and later, and a small dialog over the sensor on 8.0 and 8.1.
+ * The fingerprint check, straight from the platform. From Android 11 it is the system's own
+ * prompt, asked for strong biometrics only. Before that the prompt cannot be told which kind
+ * to accept and may take a weak face scan, so Hirz asks the fingerprint sensor itself.
  */
 object Fingerprint {
 
     @Suppress("DEPRECATION")
     @SuppressLint("MissingPermission", "NewApi")
     fun available(activity: Activity): Boolean = runCatching {
-        when {
-            Build.VERSION.SDK_INT >= 30 ->
-                activity.getSystemService(BiometricManager::class.java)
-                    ?.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
-            Build.VERSION.SDK_INT == 29 ->
-                activity.getSystemService(BiometricManager::class.java)
-                    ?.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS
-            else -> {
-                val manager = activity.getSystemService(FingerprintManager::class.java)
-                manager != null && manager.isHardwareDetected && manager.hasEnrolledFingerprints()
-            }
+        if (Build.VERSION.SDK_INT >= 30) {
+            activity.getSystemService(BiometricManager::class.java)
+                ?.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
+        } else {
+            val manager = activity.getSystemService(FingerprintManager::class.java)
+            manager != null && manager.isHardwareDetected && manager.hasEnrolledFingerprints()
         }
     }.getOrDefault(false)
 
@@ -47,7 +43,7 @@ object Fingerprint {
 
     @VisibleForTesting
     internal fun platformPrompt(activity: Activity, cancel: CancellationSignal, onSuccess: () -> Unit) {
-        if (Build.VERSION.SDK_INT >= 28) systemPrompt(activity, cancel, onSuccess) else sensorDialog(activity, cancel, onSuccess)
+        if (Build.VERSION.SDK_INT >= 30) systemPrompt(activity, cancel, onSuccess) else sensorDialog(activity, cancel, onSuccess)
     }
 
     @SuppressLint("MissingPermission", "NewApi")
@@ -56,7 +52,7 @@ object Fingerprint {
         val builder = BiometricPrompt.Builder(activity)
             .setTitle(activity.getString(R.string.lock_biometric_title))
             .setNegativeButton(activity.getString(R.string.lock_use_pin), executor) { _, _ -> }
-        if (Build.VERSION.SDK_INT >= 30) builder.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+        builder.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
         builder.build().authenticate(
             cancel,
             executor,

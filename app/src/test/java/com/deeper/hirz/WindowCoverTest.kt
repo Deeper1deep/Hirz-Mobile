@@ -54,6 +54,7 @@ class WindowCoverTest {
 
     @Before
     fun setUp() {
+        com.deeper.hirz.ui.auth.codeDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
         val store = HirzStore.get(context)
         store.reset()
         store.setPin("1234")

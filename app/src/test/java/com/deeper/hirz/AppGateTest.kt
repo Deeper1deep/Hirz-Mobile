@@ -36,6 +36,7 @@ class AppGateTest {
 
     @Before
     fun setUp() {
+        com.deeper.hirz.ui.auth.codeDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
         HirzStore.get(context).apply {
             reset()
             setPin("1234")
@@ -89,8 +90,8 @@ class AppGateTest {
         type("5678")
         type("5678")
         text(R.string.nav_home).assertExists()
-        assertTrue(store.verifyOrSetPin("5678"))
-        assertFalse(store.verifyOrSetPin("1234"))
+        assertTrue(store.verifyPin("5678"))
+        assertFalse(store.verifyPin("1234"))
         assertNull(store.current.recoveryHash)
     }
 }

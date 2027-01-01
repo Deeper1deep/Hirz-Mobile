@@ -87,7 +87,7 @@ class TrustPerAppTest {
         val again = HirzStore.newInstance(context).current
         assertEquals(first, again.trustedWifi)
         val raw = context.getSharedPreferences("hirz.state", Context.MODE_PRIVATE).getString("state", null)!!
-        assertEquals(2, JSONObject(raw).getInt("schema"))
+        assertEquals(3, JSONObject(raw).getInt("schema"))
     }
 
     @Test

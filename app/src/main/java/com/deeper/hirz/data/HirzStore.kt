@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import com.deeper.hirz.lock.Decoy
+import com.deeper.hirz.ui.AppPrefs
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
@@ -111,13 +112,15 @@ data class HirzState(
     val intruderPhoto: Boolean = false,
     val faceDownLock: Boolean = false,
     val activity: List<ActivityEntry> = emptyList(),
+    /** Neither saved copy can be read. Everything stays locked until the owner starts again. */
+    val damaged: Boolean = false,
 ) {
     /**
      * The pages that can switch Hirz off or remove it. They ask for the code whatever the
      * owner has chosen to lock, because a lock that the settings can undo is not a lock.
      */
     fun isLocked(packageName: String): Boolean =
-        packageName in lockedApps || packageName in PROTECTED
+        damaged || packageName in lockedApps || packageName in PROTECTED
 
     companion object {
         val DECOY_COUNTS = listOf(1, 2, 3)
@@ -175,16 +178,37 @@ class HirzStore private constructor(context: Context) {
 
     private val prefs =
         context.applicationContext.getSharedPreferences("hirz.state", Context.MODE_PRIVATE)
-    private val _state = MutableStateFlow(read())
+    /**
+     * Kept apart from the state: that Hirz was set up, the last good copy, and the code
+     * hashes, so a damaged state file is neither mistaken for a new install nor shuts
+     * the owner out.
+     */
+    private val safe =
+        context.applicationContext.getSharedPreferences("hirz.guard", Context.MODE_PRIVATE)
+
+    /** Counts saved states, so the newer of two copies can be told apart. */
+    private var generation = 0L
+    private var lockout: Lockout? = null
+
+    private val _state = MutableStateFlow(load())
     val state: StateFlow<HirzState> = _state.asStateFlow()
 
     val current: HirzState get() = _state.value
 
-    private fun read(): HirzState {
-        val raw = prefs.getString(KEY, null) ?: return HirzState()
+    private class Copy(val raw: String, val generation: Long, val state: HirzState)
+
+    /** The state in [raw], or null for anything cut short, from a newer version, or not ours. */
+    private fun parse(raw: String?): Copy? {
+        if (raw == null) return null
         return runCatching {
             val json = JSONObject(raw)
-            HirzState(
+            val schema = json.optInt("schema", 1)
+            require(schema <= SCHEMA)
+            if (schema >= 3) require(json.has("locked") && json.has("pinHash") && json.has("gen"))
+            if (json.has("locked")) json.getJSONArray("locked")
+            val pin = json.optString("pinHash")
+            require(pin.isEmpty() || (pin.startsWith("pbkdf2$") && pin.split('$').size == 4))
+            val state = HirzState(
                 lockedApps = json.optJSONArray("locked")?.toStringSet() ?: emptySet(),
                 pinHash = json.optString("pinHash").takeIf { it.isNotEmpty() },
                 recoveryHash = json.optString("recoveryHash").takeIf { it.isNotEmpty() },
@@ -247,14 +271,60 @@ class HirzStore private constructor(context: Context) {
                     }
                 } ?: emptyList(),
             )
-        }.getOrDefault(HirzState())
+            Copy(raw, json.optLong("gen", 0L), state)
+        }.getOrNull()
     }
+
+    /** The newer of the two good copies; if neither is good on a set-up install, everything locked. */
+    private fun load(): HirzState {
+        val saved = runCatching { prefs.getString(KEY, null) }.getOrNull()
+        val primary = parse(saved)
+        val backup = parse(runCatching { safe.getString(SAFE_BACKUP, null) }.getOrNull())
+        val initialised = safe.getBoolean(SAFE_INITIALISED, false) ||
+            AppPrefs.onboardingStep(appContext) == AppPrefs.DONE
+        // A copy with no code cannot be the state of an install that has one.
+        val best = listOfNotNull(primary, backup)
+            .filter { !initialised || it.state.pinHash != null }
+            .maxByOrNull { it.generation }
+        if (best == null) {
+            if (!initialised && !(prefs.contains(KEY) && primary == null)) return HirzState()
+            return HirzState(
+                damaged = true,
+                deadMode = false,
+                pinHash = safe.getString(SAFE_PIN, null)?.takeIf { it.isNotEmpty() },
+                recoveryHash = safe.getString(SAFE_RECOVERY, null)?.takeIf { it.isNotEmpty() },
+            )
+        }
+        generation = best.generation
+        if (saved != best.raw) runCatching { prefs.edit().putString(KEY, best.raw).commit() }
+        if (best.state.pinHash != null && (backup?.raw != best.raw || !safe.getBoolean(SAFE_INITIALISED, false))) {
+            keepCopy(best.raw, best.state)
+        }
+        return best.state
+    }
+
+    /** The second copy. Failing to write it does not undo the first. */
+    private fun keepCopy(raw: String, state: HirzState) {
+        if (state.pinHash == null) return
+        runCatching {
+            commit(
+                safe.edit()
+                    .putBoolean(SAFE_INITIALISED, true)
+                    .putString(SAFE_BACKUP, raw)
+                    .putString(SAFE_PIN, state.pinHash)
+                    .putString(SAFE_RECOVERY, state.recoveryHash ?: ""),
+            )
+        }
+    }
+
 
     /** Reads and replaces the state as one step, so two writers cannot undo each other. */
     private fun update(transform: (HirzState) -> HirzState): Boolean =
         synchronized(writeLock) { write(transform(current)) }
 
-    private fun write(next: HirzState): Boolean {
+    private fun write(next: HirzState, startingAgain: Boolean = false): Boolean {
+        // Saving over a damaged state would replace "everything locked" with an empty list.
+        if (current.damaged && !startingAgain) return false
         val json = JSONObject().apply {
             put("locked", JSONArray(next.lockedApps.toList()))
             put("pinHash", next.pinHash ?: "")
@@ -265,6 +335,7 @@ class HirzStore private constructor(context: Context) {
             put("deadMode", next.deadMode)
             put("uninstallGuard", next.uninstallGuard)
             put("schema", SCHEMA)
+            put("gen", generation + 1)
             put("trustedWifi", writeWifi(next.trustedWifi))
             put("places", JSONArray().apply {
                 next.places.forEach { place ->
@@ -315,12 +386,21 @@ class HirzStore private constructor(context: Context) {
         val previous = prefs.getString(KEY, null)
         val saved = runCatching { commit(prefs.edit().putString(KEY, json.toString())) }.getOrDefault(false)
         if (saved) {
+            generation++
             _state.value = next
+            keepCopy(json.toString(), next)
         } else {
             // A failed commit can still have changed the in-memory preferences: put the old value back.
             runCatching { prefs.edit().putString(KEY, previous).commit() }
         }
         return saved
+    }
+
+    /** From a damaged state: a clean one with the owner's code. Apps have to be chosen again. */
+    fun startAgain(): Boolean = synchronized(writeLock) {
+        val state = current
+        if (!state.damaged || state.pinHash == null) return false
+        write(HirzState(pinHash = state.pinHash, recoveryHash = state.recoveryHash), startingAgain = true)
     }
 
     fun setLocked(packageName: String, locked: Boolean): Boolean = update {
@@ -361,14 +441,11 @@ class HirzStore private constructor(context: Context) {
         return saved
     }
 
-    /**
-     * Checks the code, or sets it on a fresh install. Wrong codes are counted
-     * and locked out, so four digits cannot simply be guessed.
-     */
-    fun verifyOrSetPin(pin: String): Boolean = checkPin(pin) == PinResult.ACCEPTED
+    /** Whether [pin] is the code. Wrong codes are counted and locked out. */
+    fun verifyPin(pin: String): Boolean = checkPin(pin) == PinResult.ACCEPTED
 
     /**
-     * [verifyOrSetPin] with a third answer. [refuseCorrect] is asked only about a right
+     * [verifyPin] with more answers. It never sets a code: with none stored nothing is accepted. [refuseCorrect] is asked only about a right
      * code, and only outside a lockout; a refusal changes nothing that is stored.
      */
     fun checkPin(
@@ -377,7 +454,7 @@ class HirzStore private constructor(context: Context) {
         refuseCorrect: () -> Boolean = { false },
     ): PinResult {
         if (lockoutRemainingMs() > 0) return PinResult.REJECTED
-        val stored = current.pinHash ?: return if (setPin(pin)) PinResult.ACCEPTED else PinResult.REJECTED
+        val stored = current.pinHash ?: return PinResult.REJECTED
         val match = matcher(pin)
         if (!match(stored)) {
             // Neither of these clears the failure count, or a guest could use it to keep guessing.
@@ -423,6 +500,15 @@ class HirzStore private constructor(context: Context) {
         // so a clash removes them instead.
         val clash = matcher(pin)(current.guestPinHash)
         val hash = if (!clash && current.guestPinHash != null) encodeCode(pin) else encode(pin)
+        if (current.damaged) {
+            val kept = synchronized(writeLock) {
+                runCatching { commit(safe.edit().putString(SAFE_PIN, hash).putString(SAFE_RECOVERY, "")) }
+                    .getOrDefault(false)
+                    .also { if (it) _state.value = current.copy(pinHash = hash, recoveryHash = null) }
+            }
+            if (kept) clearFailures()
+            return kept
+        }
         val saved = update {
             it.copy(
                 pinHash = hash,
@@ -585,25 +671,41 @@ class HirzStore private constructor(context: Context) {
      * restart that clock starts over, and the whole lockout is served again.
      */
     fun lockoutRemainingMs(): Long = synchronized(writeLock) {
-        migrateWallClockLockout()
-        val duration = prefs.getLong(KEY_LOCKOUT_DURATION, 0L)
-        if (duration <= 0L) return 0L
+        val held = lockout ?: readLockout().also { lockout = it }
+        if (held.duration <= 0L) return 0L
         val now = clock()
-        val boot = bootCount()
         // With no readable boot count, a clock that went backwards still shows a restart.
-        if (boot != prefs.getInt(KEY_LOCKOUT_BOOT, -1) || now < prefs.getLong(KEY_LOCKOUT_START, 0L)) {
-            startLockout(prefs.edit(), duration).commit()
-            return duration
+        if (bootCount() != held.boot || now < held.start) {
+            startLockout(prefs.edit(), held.duration).commit()
+            return held.duration
         }
-        val remaining = (prefs.getLong(KEY_LOCKOUT_DEADLINE, 0L) - now).coerceIn(0L, duration)
-        if (remaining == 0L) prefs.edit().putLong(KEY_LOCKOUT_DURATION, 0L).commit()
+        val remaining = (held.deadline - now).coerceIn(0L, held.duration)
+        if (remaining == 0L) {
+            lockout = Lockout()
+            prefs.edit().putLong(KEY_LOCKOUT_DURATION, 0L).commit()
+        }
         remaining
+    }
+
+    /** Held in memory: the code screens ask for this while they draw. */
+    private data class Lockout(val duration: Long = 0L, val start: Long = 0L, val deadline: Long = 0L, val boot: Int = -1)
+
+    private fun readLockout(): Lockout {
+        migrateWallClockLockout()
+        lockout?.let { return it }
+        return Lockout(
+            prefs.getLong(KEY_LOCKOUT_DURATION, 0L),
+            prefs.getLong(KEY_LOCKOUT_START, 0L),
+            prefs.getLong(KEY_LOCKOUT_DEADLINE, 0L),
+            prefs.getInt(KEY_LOCKOUT_BOOT, -1),
+        )
     }
 
     fun failedAttempts(): Int = prefs.getInt(KEY_FAILURES, 0)
 
     private fun startLockout(editor: SharedPreferences.Editor, duration: Long): SharedPreferences.Editor {
         val now = clock()
+        lockout = Lockout(duration, now, now + duration, bootCount())
         return editor
             .putLong(KEY_LOCKOUT_DURATION, duration)
             .putLong(KEY_LOCKOUT_START, now)
@@ -633,6 +735,7 @@ class HirzStore private constructor(context: Context) {
 
     fun clearFailures() {
         synchronized(writeLock) {
+            lockout = Lockout()
             prefs.edit()
                 .putInt(KEY_FAILURES, 0)
                 .putLong(KEY_LOCKOUT_DURATION, 0L)
@@ -741,6 +844,9 @@ class HirzStore private constructor(context: Context) {
         flush()
         synchronized(writeLock) {
             prefs.edit().clear().commit()
+            safe.edit().clear().commit()
+            generation = 0L
+            lockout = null
             _state.value = HirzState()
         }
     }
@@ -754,6 +860,10 @@ class HirzStore private constructor(context: Context) {
 
     companion object {
         private const val KEY = "state"
+        private const val SAFE_INITIALISED = "initialised"
+        private const val SAFE_BACKUP = "backup"
+        private const val SAFE_PIN = "pin"
+        private const val SAFE_RECOVERY = "recovery"
         private const val KEY_FAILURES = "failures"
         private const val KEY_LEGACY_UNTIL = "lockoutUntil"
         private const val KEY_LOCKOUT_DURATION = "lockoutDuration"
@@ -783,8 +893,11 @@ class HirzStore private constructor(context: Context) {
     }
 }
 
-/** The version of the saved state. 2: networks carry access points, and each trust names its apps. */
-private const val SCHEMA = 2
+/**
+ * The version of the saved state. 2: networks carry access points, and each trust names its
+ * apps. 3: each save is numbered, and a copy is kept.
+ */
+private const val SCHEMA = 3
 
 private fun JSONArray.toStringSet(): Set<String> = (0 until length()).map { getString(it) }.toSet()
 

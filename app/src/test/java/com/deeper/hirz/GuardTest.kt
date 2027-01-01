@@ -65,6 +65,7 @@ class GuardTest {
 
     @Before
     fun setUp() {
+        com.deeper.hirz.ui.auth.codeDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
         store.reset()
         store.setPin(real)
         store.setDeadMode(false)

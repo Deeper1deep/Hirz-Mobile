@@ -74,7 +74,7 @@ class RecentsGuard(private val service: AccessibilityService) {
 
     private fun findAndCover() {
         val state = HirzStore.get(service).current
-        if (state.lockedApps.isEmpty() || CrashGuard.isPaused(service)) return leave()
+        if (state.lockedApps.isEmpty()) return leave()
         val root = service.rootInActiveWindow ?: return leave()
         val front = root.packageName?.toString()
         val launcher = front == homePackage

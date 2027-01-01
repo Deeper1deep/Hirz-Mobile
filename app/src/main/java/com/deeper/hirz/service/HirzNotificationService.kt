@@ -7,7 +7,7 @@ import com.deeper.hirz.data.HirzStore
 import com.deeper.hirz.lock.Guest
 import com.deeper.hirz.lock.LockGuard
 import android.app.Notification
-import com.deeper.hirz.system.HirzNotifier
+import com.deeper.hirz.system.Health
 import com.deeper.hirz.system.CrashGuard
 
 /**
@@ -26,6 +26,7 @@ class HirzNotificationService : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         connected = null
+        Health.checkSoon(applicationContext)
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
@@ -37,7 +38,7 @@ class HirzNotificationService : NotificationListenerService() {
         if (packageName == this.packageName) return
         val store = HirzStore.get(this)
         val state = store.current
-        if (state.duressActive) {
+        if (state.duressActive || state.damaged) {
             // Put away, not removed: it comes back later. Calls and alarms are left to ring.
             val category = sbn.notification?.category
             if (sbn.isClearable && category != Notification.CATEGORY_CALL && category != Notification.CATEGORY_ALARM) {
@@ -53,15 +54,9 @@ class HirzNotificationService : NotificationListenerService() {
         // Ongoing notifications cannot be cancelled by a listener, so they are left alone.
         if (!sbn.isClearable) return
         if (LockGuard.isUnlocked(packageName)) return
-        val label = runCatching {
-            val manager = packageManager
-            manager.getApplicationLabel(manager.getApplicationInfo(packageName, 0)).toString()
-        }.getOrDefault(packageName)
-        val hidden = replaceThenCancel(
-            post = { HirzNotifier.showHiddenNotice(this, label, packageName) },
-            cancel = { cancelNotification(sbn.key) },
-        )
-        if (hidden) store.logAsync(ActivityEntry.Kind.NOTIFICATION_HIDDEN, packageName)
+        if (runCatching { cancelNotification(sbn.key) }.isSuccess) {
+            store.logAsync(ActivityEntry.Kind.NOTIFICATION_HIDDEN, packageName)
+        }
     }
 
     companion object {
@@ -77,10 +72,3 @@ class HirzNotificationService : NotificationListenerService() {
         }
     }
 }
-
-/**
- * Cancels the original only after its replacement is up, so nothing is silently lost.
- * True only when both happened.
- */
-internal fun replaceThenCancel(post: () -> Boolean, cancel: () -> Unit): Boolean =
-    runCatching(post).getOrDefault(false) && runCatching(cancel).isSuccess

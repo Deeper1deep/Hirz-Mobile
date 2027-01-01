@@ -68,8 +68,11 @@ class LockCover(private val service: AccessibilityService) {
             val sheet = View(service)
             sheet.setBackgroundColor(service.getColor(R.color.hirz_ink))
             sheet.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-            // A touch on a cover that is still here means something went wrong: leave.
-            sheet.setOnClickListener { goHome() }
+            // A touch while a lock screen is on its way does nothing. With none showing or
+            // coming, something went wrong: leave.
+            sheet.setOnClickListener {
+                if (!LockPresence.isShowing(target) && !LockPresence.isComing(target)) goHome()
+            }
             val params = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT,

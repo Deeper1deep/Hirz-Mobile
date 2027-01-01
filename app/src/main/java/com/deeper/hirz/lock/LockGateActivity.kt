@@ -60,6 +60,7 @@ class LockGateActivity : LockActivity() {
 
     /** A dialog that cannot be built must not leave the page usable: the full screen takes over. */
     override fun failOpen(error: Throwable) {
+        com.deeper.hirz.system.CrashGuard.handled(this, "lock dialog", error)
         val full = fullScreen(this, intent.getStringExtra(EXTRA_PACKAGE).orEmpty())
         if (runCatching { startActivity(full) }.isFailure) return super.failOpen(error)
         finish()

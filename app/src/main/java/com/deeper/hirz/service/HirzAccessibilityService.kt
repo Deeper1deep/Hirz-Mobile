@@ -33,7 +33,10 @@ import com.deeper.hirz.data.HirzStore
 import com.deeper.hirz.lock.LockActivity
 import com.deeper.hirz.lock.Guest
 import com.deeper.hirz.lock.LockGuard
-import com.deeper.hirz.lock.Trust
+import com.deeper.hirz.lock.TrustCache
+import com.deeper.hirz.system.Health
+import android.telecom.TelecomManager
+import android.view.inputmethod.InputMethodManager
 import com.deeper.hirz.system.CrashGuard
 import com.deeper.hirz.system.LockTrace
 
@@ -62,9 +65,16 @@ class HirzAccessibilityService : AccessibilityService() {
 
     /** Apps the last look found only in windows smaller than the screen. */
     private var windowed = emptySet<String>()
-    private var unsureLooks = 0
     private var lastOutcome = ""
-    private val givenUp = HashSet<Int>()
+    private val unnamed = UnnamedLooks(UNSURE_LIMIT)
+
+    /** The last real app to come to the front: an unnamed window over the whole screen is taken as its. */
+    private var lastApp: String? = null
+
+    /** Where the lock dialog was last put, so that it can follow its window. */
+    private var gated: Pair<String, WindowBox>? = null
+
+    private val trust by lazy { TrustCache(applicationContext, ::onTrustAnswer) }
     private var dismissedAt = -DISMISS_QUIET_MS
     private val rescan = Runnable { CrashGuard.run(this, "window scan") { scan() } }
 
@@ -110,6 +120,35 @@ class HirzAccessibilityService : AccessibilityService() {
     override fun onCreate() {
         super.onCreate()
         LockPresence.watcher = watcher
+        windowCovers.held = { app -> LockPresence.isShowing(app) || (cover.isUp && cover.target == app) }
+        windowCovers.raise = { app ->
+            LockPresence.request(app)
+            fullScreenGate(app)
+        }
+    }
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        connected = true
+        CrashGuard.run(this, "service connected") { Health.check(this) }
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        connected = false
+        Health.checkSoon(applicationContext)
+        return super.onUnbind(intent)
+    }
+
+    /** A trusted network or place has been read: act if that app is still the one waiting. */
+    private fun onTrustAnswer(app: String) {
+        CrashGuard.run(this, "trust answer") {
+            if ((app == lastApp || (cover.isUp && cover.target == app)) &&
+                getSystemService(PowerManager::class.java).isInteractive
+            ) {
+                guard(app, from = "trust")
+            }
+            handler.post(rescan)
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -135,6 +174,7 @@ class HirzAccessibilityService : AccessibilityService() {
         if (packageName == homePackage) Session.onHomeScreen()
         // Home, or any other app, means whatever was waiting to be covered has gone.
         if (isApp(packageName)) {
+            lastApp = packageName
             if (packageName != passedOver) {
                 passedOver = null
                 handler.removeCallbacks(recheck)
@@ -198,31 +238,54 @@ class HirzAccessibilityService : AccessibilityService() {
             guard(full, from = "windows")
         }
 
-        // A window Android does not name is left alone. Sending the phone home here used
-        // to throw the owner out of the app he had just opened: a cold launch brings up
-        // short-lived unnamed windows, the scan saw them, and after three looks it went
-        // home. Being shown an app that could not be attributed is a smaller harm than
-        // closing every app he opens. The line stays, so it can still be seen.
-        val unsure = decision.unsure - givenUp
-        if (unsure.isEmpty()) {
-            unsureLooks = 0
-        } else if (++unsureLooks >= UNSURE_LIMIT) {
-            unsureLooks = 0
-            givenUp += unsure
+        // A window Android does not name never sends the phone home: a cold launch brings
+        // up short-lived ones, and that threw the owner out of the app he had just opened.
+        // But one that covers the whole screen, over a locked app that was the last to come
+        // to the front, is that app as far as anyone can tell, and gets its lock screen.
+        val front = lastApp
+        if (full == null && front != null && front != homePackage && front !in windowed &&
+            unnamedOnTop(records, size) && state.isLocked(front) && exemption(state, front) == null &&
+            !LockPresence.isShowing(front) && SystemClock.elapsedRealtime() - dismissedAt >= DISMISS_QUIET_MS
+        ) {
+            guard(front, from = "unnamed")
+        }
+        if (unnamed.look(front.orEmpty(), decision.unsure)) {
             LockTrace.log(this, "front", "window that cannot be identified: left alone")
         }
+    }
+
+    private fun unnamedOnTop(records: List<WindowRecord>, size: Point): Boolean {
+        val top = records.filter { it.visible && it.kind == WindowKind.APPLICATION }.maxByOrNull { it.layer }
+            ?: return false
+        return top.packageName == null && !top.pip && WindowPlan.fillsScreen(top.box, size.x, size.y)
+    }
+
+    /**
+     * With the saved state unreadable everything is locked, except what is needed to use
+     * the phone and to reach Hirz: the home screen, the system's own surfaces, the dialer,
+     * keyboards, and anything with no icon to open it by.
+     */
+    private fun neededWhileDamaged(packageName: String): Boolean {
+        if (packageName in HirzState.PROTECTED) return false
+        if (packageName == homePackage || packageName == "com.android.systemui") return true
+        if (packageName == getSystemService(TelecomManager::class.java)?.defaultDialerPackage) return true
+        val keyboards = getSystemService(InputMethodManager::class.java)?.enabledInputMethodList.orEmpty()
+        if (keyboards.any { it.packageName == packageName }) return true
+        return packageManager.getLaunchIntentForPackage(packageName) == null
     }
 
     /** Why [packageName] needs no lock right now, in a word for the diagnostic; null if it does. */
     private fun exemption(state: HirzState, packageName: String): String? {
         if (!state.isLocked(packageName)) return "not-locked"
-        if (CrashGuard.isPaused(this)) return "paused-after-crashes"
-        if (packageName in HirzState.PROTECTED && AppPrefs.onboardingStep(this) != AppPrefs.DONE) return "setup"
+        if (state.damaged && neededWhileDamaged(packageName)) return "needed-while-damaged"
+        if (!state.damaged && packageName in HirzState.PROTECTED && AppPrefs.onboardingStep(this) != AppPrefs.DONE) {
+            return "setup"
+        }
         val guest = Guest.isActive(state)
         if (guest && packageName in state.guestApps) return "guest"
         if (LockGuard.isUnlocked(packageName)) return "grace"
         if (packageName in LockGuard.openWindows) return "unlocked-window"
-        if (!guest && !state.duressActive && Trust.shouldBypass(this, state, packageName)) return "trusted"
+        if (!guest && !state.duressActive && trust.answer(state, packageName) == true) return "trusted"
         return null
     }
 
@@ -262,7 +325,7 @@ class HirzAccessibilityService : AccessibilityService() {
     private fun gate(target: CoverTarget, size: Point) {
         val app = target.packageName
         val now = SystemClock.elapsedRealtime()
-        if (LockPresence.isShowing(app) || now - dismissedAt < DISMISS_QUIET_MS) return
+        if (now - dismissedAt < DISMISS_QUIET_MS) return
         // Asked for and still on its way.
         if (cover.isUp && cover.target == app) return
         val density = resources.displayMetrics.density
@@ -273,6 +336,15 @@ class HirzAccessibilityService : AccessibilityService() {
             (GATE_MIN_WIDTH_DP * density).toInt(),
             (GATE_MIN_HEIGHT_DP * density).toInt(),
         )
+        if (LockPresence.isShowing(app)) {
+            // The window has moved or changed size under the dialog: the dialog follows it.
+            if (gated?.first == app && gated?.second != box) {
+                gated = app to box
+                startActivity(LockGateActivity.dialog(this, app, box).putExtra(LockActivity.EXTRA_MOVE, true))
+            }
+            return
+        }
+        gated = app to box
         if (LockPresence.request(app)) HirzStore.get(this).logAsync(ActivityEntry.Kind.AUTO_LOCK, app)
         cover.show(app, box)
         val shown = runCatching { startActivity(LockGateActivity.dialog(this, app, box)) }.isSuccess
@@ -291,6 +363,7 @@ class HirzAccessibilityService : AccessibilityService() {
 
     private fun fullScreenGate(app: String) {
         LockTrace.log(this, "gate", "$app full-screen")
+        gated = null
         cover.remove()
         cover.show(app)
         startActivity(LockGateActivity.fullScreen(this, app))
@@ -318,7 +391,8 @@ class HirzAccessibilityService : AccessibilityService() {
         }
         // Setting the app up needs the system settings: asking for the code there before the
         // owner has finished would lock him out of granting the permissions he came for.
-        if (packageName in HirzState.PROTECTED && AppPrefs.onboardingStep(this) != AppPrefs.DONE) {
+        if (state.damaged && neededWhileDamaged(packageName)) return
+        if (!state.damaged && packageName in HirzState.PROTECTED && AppPrefs.onboardingStep(this) != AppPrefs.DONE) {
             note("setup-in-progress")
             return
         }
@@ -332,19 +406,32 @@ class HirzAccessibilityService : AccessibilityService() {
             note("grace=unlocked")
             return
         }
-        // Trusted places and hours are for the owner, not for a guest or under duress.
-        if (!guest && !state.duressActive && Trust.shouldBypass(this, state, packageName)) {
-            note("bypass=trusted-place-or-hours")
-            return
-        }
         if (LockPresence.isShowing(packageName)) {
             passedOver = packageName
             note("lock-screen=in-front")
             return
         }
-        // Hirz has been crashing: better an open app than a phone the owner cannot use.
-        if (CrashGuard.isPaused(this)) {
-            note("protection=paused-after-crashes")
+        // Trusted places and hours are for the owner, not for a guest or under duress.
+        if (!guest && !state.duressActive) {
+            when (trust.answer(state, packageName)) {
+                true -> {
+                    if (cover.target == packageName) cover.remove()
+                    note("bypass=trusted-place-or-hours")
+                    return
+                }
+                // Hidden until the network or place has been read, then decided.
+                null -> {
+                    cover.show(packageName)
+                    note("trust=asking")
+                    return
+                }
+                false -> Unit
+            }
+        }
+        // One lock screen for a burst of events. With the cover gone, or never put up, the
+        // launch is tried again.
+        if (LockPresence.isComing(packageName) && cover.isUp && cover.target == packageName) {
+            note("lock-screen=on-its-way")
             return
         }
 
@@ -384,26 +471,32 @@ class HirzAccessibilityService : AccessibilityService() {
         handler.removeCallbacks(recheck)
         handler.removeCallbacks(rescan)
         handler.removeCallbacks(lateRescan)
+        connected = false
         cover.remove()
         windowCovers.clear()
+        trust.stop()
         recents.stop()
         if (LockPresence.watcher === watcher) LockPresence.watcher = null
         CrashGuard.run(this, "service stop") { HirzStore.get(this).flush() }
         super.onDestroy()
     }
 
-    private companion object {
-        const val RECHECK_MS = 700L
+    companion object {
+        /** Whether Android has this service connected, for the health check. */
+        @Volatile
+        var connected = false
+            internal set
+
+        private const val RECHECK_MS = 700L
 
         /** At most one window-scan line every two seconds: enough to see, not enough to flood. */
-        const val SCAN_LOG_GAP_MS = 2_000L
-        const val SETTLE_MS = 150L
-        const val LATE_MS = 800L
-        const val GATE_WAIT_MS = 1_500L
-        const val GATE_MIN_WIDTH_DP = 320
-        const val GATE_MIN_HEIGHT_DP = 560
-        const val UNSURE_MS = 300L
-        const val UNSURE_LIMIT = 3
-        const val DISMISS_QUIET_MS = 1_000L
+        private const val SCAN_LOG_GAP_MS = 2_000L
+        private const val SETTLE_MS = 150L
+        private const val LATE_MS = 800L
+        private const val GATE_WAIT_MS = 1_500L
+        private const val GATE_MIN_WIDTH_DP = 320
+        private const val GATE_MIN_HEIGHT_DP = 560
+        private const val UNSURE_LIMIT = 3
+        private const val DISMISS_QUIET_MS = 1_000L
     }
 }

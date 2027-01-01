@@ -1,8 +1,6 @@
 package com.deeper.hirz
 
 import android.app.Application
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.os.Looper
@@ -15,8 +13,6 @@ import com.deeper.hirz.data.HirzStore
 import com.deeper.hirz.lock.LockGuard
 import com.deeper.hirz.lock.LockPresence
 import com.deeper.hirz.service.HirzAccessibilityService
-import com.deeper.hirz.service.replaceThenCancel
-import com.deeper.hirz.system.HirzNotifier
 import com.deeper.hirz.ui.AppPrefs
 import com.deeper.hirz.ui.LanguageMode
 import com.deeper.hirz.ui.Session
@@ -68,7 +64,7 @@ class ReviewFixesTest {
 
     private fun lockOut(store: HirzStore) {
         store.setPin("1234")
-        repeat(5) { store.verifyOrSetPin("0000") }
+        repeat(5) { store.verifyPin("0000") }
     }
 
     @Test
@@ -78,7 +74,7 @@ class ReviewFixesTest {
         assertEquals(20_000L, store().lockoutRemainingMs())
         now += 20_000
         assertEquals(0L, store().lockoutRemainingMs())
-        assertTrue(store().verifyOrSetPin("1234"))
+        assertTrue(store().verifyPin("1234"))
     }
 
     @Test
@@ -142,28 +138,6 @@ class ReviewFixesTest {
         store.setLocked(chat, false)
         store.setLocked(chat, true)
         assertFalse(chat in store().current.notificationExceptions)
-    }
-
-    @Test
-    fun theOriginalIsCancelledOnlyOnceItsReplacementIsUp() {
-        var cancelled = 0
-        assertFalse(replaceThenCancel({ false }) { cancelled++ })
-        assertFalse(replaceThenCancel({ error("cannot post") }) { cancelled++ })
-        assertEquals(0, cancelled)
-        assertTrue(replaceThenCancel({ true }) { cancelled++ })
-        assertEquals(1, cancelled)
-    }
-
-    @Test
-    fun aNoticeThatCannotBeShownIsReported() {
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        assertTrue(HirzNotifier.showHiddenNotice(context, "Chat", chat))
-        shadowOf(manager).setNotificationsEnabled(false)
-        assertFalse(HirzNotifier.showHiddenNotice(context, "Chat", chat))
-        shadowOf(manager).setNotificationsEnabled(true)
-        manager.deleteNotificationChannel("hirz_hidden")
-        manager.createNotificationChannel(NotificationChannel("hirz_hidden", "x", NotificationManager.IMPORTANCE_NONE))
-        assertFalse(HirzNotifier.showHiddenNotice(context, "Chat", chat))
     }
 
     @Test

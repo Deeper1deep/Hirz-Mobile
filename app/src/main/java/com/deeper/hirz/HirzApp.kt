@@ -11,8 +11,11 @@ import com.deeper.hirz.system.CrashGuard
 import com.deeper.hirz.system.HirzNotifier
 import com.deeper.hirz.system.IconHider
 import com.deeper.hirz.system.DuressQuiet
+import com.deeper.hirz.system.Health
 import com.deeper.hirz.lock.Guest
 import com.deeper.hirz.lock.LockGuard
+
+private const val DAMAGED_ID = 1103
 
 class HirzApp : Application() {
     override fun onCreate() {
@@ -44,6 +47,12 @@ class HirzApp : Application() {
             val store = HirzStore.get(this)
             IconHider.setVisible(this, !store.current.hideIcon)
             HirzNotifier.showStatus(this, store.current.lockedApps.size)
+        }
+        CrashGuard.run(this, "app start: health") {
+            if (HirzStore.get(this).current.damaged) {
+                CrashGuard.notifyProblem(this, DAMAGED_ID, R.string.damaged_title, R.string.damaged_notice)
+            }
+            Health.schedule(this)
         }
     }
 }

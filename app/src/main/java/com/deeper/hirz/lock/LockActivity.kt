@@ -91,11 +91,11 @@ open class LockActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_PACKAGE = "com.deeper.hirz.extra.PACKAGE"
+        /** Set on a request that only moves the lock dialog, which is not the app opened again. */
+        const val EXTRA_MOVE = "com.deeper.hirz.extra.MOVE"
         private const val DRAWN_FALLBACK_MS = 400L
         private const val STATE_FAILURES = "failures"
         private const val STATE_PHOTO = "photo"
-        /** How long an app stays open after its lock screen failed, so it is not retried at once. */
-        private const val FAIL_OPEN_SECONDS = 60
 
         /** Lets a test make the screen fail while it is being built. */
         @androidx.annotation.VisibleForTesting
@@ -133,24 +133,30 @@ open class LockActivity : ComponentActivity() {
         }
     }
 
-    /** A lock screen that cannot be built steps aside rather than trapping the owner. */
+    /**
+     * A lock screen that cannot be built goes home and says so. The app is never marked
+     * unlocked, so opening it again asks again.
+     */
     protected open fun failOpen(error: Throwable) {
         CrashGuard.handled(this, "lock screen", error)
         runCatching { CrashGuard.countCrash(this) }
-        val target = intent.getStringExtra(EXTRA_PACKAGE).orEmpty()
-        if (target.isNotEmpty()) LockGuard.markUnlocked(target, FAIL_OPEN_SECONDS)
+        runCatching { CrashGuard.notifyProblem(this) }
+        goHome()
+    }
+
+    private fun goHome() {
+        LockPresence.dismissed()
         LockPresence.left()
         LockPresence.drawn()
+        val home = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_HOME)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { startActivity(home) }
         finish()
     }
 
     private fun setUp(savedInstanceState: Bundle?) {
         faultForTest?.invoke()
-        // Android can bring this screen back by itself after a crash.
-        if (CrashGuard.isPaused(this)) {
-            finish()
-            return
-        }
         // No screenshot and no picture in the recent apps list: the code, the decoy and
         // the black screen are all this one window.
         if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -320,15 +326,9 @@ open class LockActivity : ComponentActivity() {
      * cannot reveal it.
      */
     private fun leave() {
-        LockPresence.dismissed()
-        LockPresence.left()
         Decoy.restartCount()
         Guest.end()
-        val home = Intent(Intent.ACTION_MAIN)
-            .addCategory(Intent.CATEGORY_HOME)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { startActivity(home) }
-        finish()
+        goHome()
     }
 
     /** A second lock request while this screen is alive targets the new app. */
@@ -337,8 +337,10 @@ open class LockActivity : ComponentActivity() {
         setIntent(intent)
         val next = intent.getStringExtra(EXTRA_PACKAGE).orEmpty()
         // A new request means the app was opened again.
-        failures = 0
-        photoTaken = false
+        if (!intent.getBooleanExtra(EXTRA_MOVE, false)) {
+            failures = 0
+            photoTaken = false
+        }
         if (next.isEmpty() || next == targetPackage) return
         targetPackage = next
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) LockPresence.shown(next)
@@ -425,7 +427,7 @@ fun LockContent(
     VerifyPin(
         store = store,
         header = { AppIcon(packageName, 76.dp) },
-        title = label,
+        title = if (store.current.damaged) stringResource(R.string.damaged_title) else label,
         onVerified = onUnlocked,
         // Queued, so a wrong code is not slower on screen than a decoy refusal.
         onRefused = {

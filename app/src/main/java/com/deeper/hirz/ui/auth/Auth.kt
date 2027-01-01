@@ -12,6 +12,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.Lifecycle
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.annotation.VisibleForTesting
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.app.Activity
 import android.os.CancellationSignal
 import androidx.activity.compose.BackHandler
@@ -65,6 +71,10 @@ import com.deeper.hirz.ui.components.cleanCode
 import com.deeper.hirz.system.Fingerprint
 import com.deeper.hirz.ui.theme.HirzTheme
 import kotlinx.coroutines.delay
+
+/** Where a typed code is checked: deriving its hash takes too long for the main thread. A test swaps it. */
+@VisibleForTesting
+internal var codeDispatcher: CoroutineDispatcher = Dispatchers.Default
 
 /**
  * The one layout behind every code screen: who is asking, the compose line, and the pad.
@@ -267,6 +277,8 @@ fun VerifyPin(
     var wrong by remember { mutableStateOf(false) }
     var lockedFor by remember { mutableLongStateOf(store.lockoutRemainingMs()) }
     var recovering by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
     var prompting by remember { mutableStateOf<CancellationSignal?>(null) }
     // A prompt left open goes away with the screen that asked for it.
     DisposableEffect(Unit) { onDispose { prompting?.cancel() } }
@@ -355,21 +367,29 @@ fun VerifyPin(
             onInput()
             lockedFor = store.lockoutRemainingMs()
             val typed = entered
-            if (lockedFor > 0 || typed.isEmpty()) return@done
+            // One check at a time, so a fast thumb cannot queue guesses.
+            if (checking || lockedFor > 0 || typed.isEmpty()) return@done
             entered = ""
             // Too short to be any code: said so without spending an attempt.
             if (typed.length < HirzState.MIN_CODE) {
                 showWrong()
                 return@done
             }
-            val result = check(typed)
-            when {
-                result == PinResult.ACCEPTED -> onVerified()
-                result == PinResult.GUEST && onGuest() -> Unit
-                else -> {
-                    if (result == PinResult.DURESS) onDuress()
-                    showWrong()
-                    if (result == PinResult.REJECTED) onRefused()
+            checking = true
+            scope.launch {
+                val result = try {
+                    withContext(codeDispatcher) { check(typed) }
+                } finally {
+                    checking = false
+                }
+                when {
+                    result == PinResult.ACCEPTED -> onVerified()
+                    result == PinResult.GUEST && onGuest() -> Unit
+                    else -> {
+                        if (result == PinResult.DURESS) onDuress()
+                        showWrong()
+                        if (result == PinResult.REJECTED) onRefused()
+                    }
                 }
             }
         },
@@ -394,6 +414,8 @@ private fun RecoveryFlow(
     var input by remember { mutableStateOf("") }
     var accepted by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var checking by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
     if (accepted) {
@@ -442,17 +464,21 @@ private fun RecoveryFlow(
         Spacer(Modifier.height(16.dp))
         HirzButton(
             stringResource(R.string.recovery_verify),
-            enabled = input.isNotBlank(),
+            enabled = input.isNotBlank() && !checking,
             onClick = {
-                if (store.verifyRecoveryCode(input)) {
-                    accepted = true
-                } else {
-                    val wait = store.lockoutRemainingMs()
-                    error = if (wait > 0) {
-                        context.getString(R.string.lock_locked_out, ((wait + 999) / 1000).toString())
+                checking = true
+                scope.launch {
+                    if (withContext(codeDispatcher) { store.verifyRecoveryCode(input) }) {
+                        accepted = true
                     } else {
-                        context.getString(R.string.recovery_wrong)
+                        val wait = store.lockoutRemainingMs()
+                        error = if (wait > 0) {
+                            context.getString(R.string.lock_locked_out, ((wait + 999) / 1000).toString())
+                        } else {
+                            context.getString(R.string.recovery_wrong)
+                        }
                     }
+                    checking = false
                 }
             },
         )

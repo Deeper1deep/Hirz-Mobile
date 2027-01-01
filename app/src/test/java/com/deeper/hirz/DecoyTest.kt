@@ -57,6 +57,7 @@ class DecoyTest {
 
     @Before
     fun setUp() {
+        com.deeper.hirz.ui.auth.codeDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
         store.reset()
         store.setPin("1234")
         store.setDeadMode(false)

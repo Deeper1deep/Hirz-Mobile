@@ -49,6 +49,7 @@ import com.deeper.hirz.lock.DecoyCorner
 import com.deeper.hirz.lock.Guest
 import com.deeper.hirz.lock.SecretCorner
 import com.deeper.hirz.lock.ownerUnlocked
+import com.deeper.hirz.ui.screens.DamagedScreen
 import com.deeper.hirz.ui.screens.DuressScreen
 import com.deeper.hirz.ui.screens.GuestScreen
 import com.deeper.hirz.ui.screens.PhotosScreen
@@ -94,6 +95,7 @@ fun HirzRoot() {
     val context = LocalContext.current
     val store = rememberStore()
     val navController = rememberNavController()
+    val state by store.state.collectAsState()
     var onboarding by remember {
         val step = AppPrefs.onboardingStep(context)
         mutableStateOf(if (step == null) !store.hasPin() else step != AppPrefs.DONE)
@@ -101,7 +103,8 @@ fun HirzRoot() {
 
     Box(Modifier.fillMaxSize().background(HirzTheme.colors.background)) {
         when {
-            store.hasPin() && !Session.unlocked -> Gate()
+            state.pinHash != null && !Session.unlocked -> Gate()
+            state.damaged -> DamagedScreen(store, Modifier.systemBarsPadding())
             onboarding -> Box(Modifier.systemBarsPadding()) { OnboardingScreen(onDone = { onboarding = false }) }
             else -> HirzNavHost(navController)
         }
