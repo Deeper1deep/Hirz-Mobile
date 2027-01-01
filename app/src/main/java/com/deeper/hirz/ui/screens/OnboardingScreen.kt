@@ -8,14 +8,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -29,7 +27,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.deeper.hirz.R
@@ -121,9 +118,10 @@ fun OnboardingScreen(modifier: Modifier = Modifier, onDone: () -> Unit = {}) {
             NewPinFlow(
                 header = { HirzIcon(R.drawable.ic_key, Tone.ACCENT, 56.dp) },
                 onChosen = {
-                    store.setPin(it)
-                    Session.unlock()
-                    go(STEP_RECOVERY)
+                    if (store.setPin(it)) {
+                        Session.unlock()
+                        go(STEP_RECOVERY)
+                    }
                 },
             )
         }
@@ -141,20 +139,12 @@ fun OnboardingScreen(modifier: Modifier = Modifier, onDone: () -> Unit = {}) {
                 progress()
                 HirzBanner(stringResource(R.string.recovery_explain))
                 code?.let { RecoveryCodeCard(it) }
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .toggleable(value = saved, role = Role.Checkbox) { saved = it }
-                        .padding(horizontal = PageGutter, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Checkbox(checked = saved, onCheckedChange = null)
-                    Text(
-                        stringResource(R.string.recovery_confirm),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = HirzTheme.colors.text,
-                        modifier = Modifier.padding(start = 12.dp),
-                    )
+                code?.let { shown ->
+                    HirzBanner(stringResource(R.string.recovery_how))
+                    RecoveryConfirmField(store, shown) { saved = it }
+                }
+                TextButton(onClick = { go(STEP_FIRST_ACCESS) }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Text(stringResource(R.string.later), color = HirzTheme.colors.textSecondary)
                 }
             }
         }

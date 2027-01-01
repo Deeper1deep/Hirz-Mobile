@@ -1,5 +1,7 @@
 package com.deeper.hirz.ui
 
+import com.deeper.hirz.ui.theme.LockTheme
+import android.content.res.Resources
 import android.content.Context
 import android.content.res.Configuration
 import java.util.Locale
@@ -10,6 +12,18 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 enum class LanguageMode { ARABIC, ENGLISH, SYSTEM }
 
+/** The owner's own settings for the lock screen, each from 0 to 100. */
+data class LockAdjust(
+    /** How blurred the photo is. 0 shows it as it is. */
+    val blur: Int = 0,
+    /** How dark the soft shade behind text is, over a photo. */
+    val shade: Int = 40,
+    /** How solid the code bar's background is. */
+    val bar: Int = 100,
+    /** How solid the number keys are. */
+    val keys: Int = 100,
+)
+
 /**
  * How Hirz looks and where onboarding stands. Kept apart from HirzStore so that
  * presentation choices never touch the lock's own data.
@@ -19,6 +33,7 @@ object AppPrefs {
     private const val THEME = "theme"
     private const val LANGUAGE = "language"
     private const val ONBOARDING = "onboardingStep"
+    private const val LOCK_THEME = "lockTheme"
 
     /** Stored step once onboarding is complete. */
     const val DONE = -1
@@ -46,6 +61,38 @@ object AppPrefs {
         prefs(context).edit().putInt(LANGUAGE, mode.ordinal).commit()
     }
 
+    fun lockTheme(context: Context): LockTheme =
+        LockTheme.entries.getOrElse(prefs(context).getInt(LOCK_THEME, 0)) { LockTheme.HIRZ }
+
+    fun setLockTheme(context: Context, theme: LockTheme) {
+        prefs(context).edit().putInt(LOCK_THEME, theme.ordinal).apply()
+    }
+
+    private val adjustFlow = MutableStateFlow(0)
+
+    /** Ticks whenever [setLockAdjust] is called, so what is on screen follows the sliders. */
+    val adjustChanges: StateFlow<Int> get() = adjustFlow
+
+    fun lockAdjust(context: Context): LockAdjust = prefs(context).let {
+        val normal = LockAdjust()
+        LockAdjust(
+            blur = it.getInt("lockBlur", normal.blur).coerceIn(0, 100),
+            shade = it.getInt("lockShade", normal.shade).coerceIn(0, 100),
+            bar = it.getInt("lockBar", normal.bar).coerceIn(0, 100),
+            keys = it.getInt("lockKeys", normal.keys).coerceIn(0, 100),
+        )
+    }
+
+    fun setLockAdjust(context: Context, adjust: LockAdjust) {
+        prefs(context).edit()
+            .putInt("lockBlur", adjust.blur)
+            .putInt("lockShade", adjust.shade)
+            .putInt("lockBar", adjust.bar)
+            .putInt("lockKeys", adjust.keys)
+            .apply()
+        adjustFlow.value++
+    }
+
     /** null when onboarding has never been started on this install. */
     fun onboardingStep(context: Context): Int? =
         prefs(context).let { if (it.contains(ONBOARDING)) it.getInt(ONBOARDING, 0) else null }
@@ -62,7 +109,11 @@ object AppPrefs {
         val locale = when (language(base)) {
             LanguageMode.ARABIC -> Locale.forLanguageTag("ar-EG-u-nu-latn")
             LanguageMode.ENGLISH -> Locale.forLanguageTag("en")
-            LanguageMode.SYSTEM -> return base
+            LanguageMode.SYSTEM -> {
+                // Undo whichever language the app set as the process default earlier.
+                Locale.setDefault(Resources.getSystem().configuration.locales[0])
+                return base
+            }
         }
         Locale.setDefault(locale)
         val config = Configuration(base.resources.configuration)

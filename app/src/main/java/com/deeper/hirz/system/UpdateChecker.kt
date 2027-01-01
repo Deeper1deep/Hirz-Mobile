@@ -1,13 +1,12 @@
 package com.deeper.hirz.system
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.net.ConnectException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.UnknownHostException
 
 data class UpdateStatus(
     val checked: Boolean = false,
@@ -16,11 +15,17 @@ data class UpdateStatus(
     val failed: Boolean = false,
     val notes: String? = null,
     val sha256: String? = null,
+    val apkUrl: String? = null,
+    val apkName: String? = null,
+    val apkSize: Long = 0,
+    val checksumsUrl: String? = null,
+    val offline: Boolean = false,
 )
 
 /**
- * The only network call in Hirz: ask the release repository what the newest
- * version is. Nothing about the user is sent, and a failed check changes nothing.
+ * Asks the release repository what the newest version is. With [Updater], which
+ * downloads it, this is Hirz's only network use. Nothing about the user is sent,
+ * and a failed check changes nothing.
  */
 object UpdateChecker {
 
@@ -40,13 +45,13 @@ object UpdateChecker {
                 val json = JSONObject(body)
                 val tag = json.optString("tag_name").trimStart('v', 'V')
                 val page = json.optString("html_url")
-                val asset = json.optJSONArray("assets")?.let { assets ->
-                    (0 until assets.length())
-                        .map { assets.getJSONObject(it) }
-                        .firstOrNull { it.optString("name").endsWith(".apk") }
-                }
+                val assets = json.optJSONArray("assets")?.let { array ->
+                    (0 until array.length()).map { array.getJSONObject(it) }
+                }.orEmpty()
+                val asset = assets.firstOrNull { it.optString("name").endsWith(".apk") }
+                val sums = assets.firstOrNull { it.optString("name") == "SHA256SUMS.txt" }
                 val assetUrl = asset?.optString("browser_download_url")
-                // The checksum GitHub lists for the file, shown for the person to compare.
+                // The checksum GitHub lists for the file; the download must match it.
                 val digest = asset?.optString("digest")
                     ?.takeIf { it.startsWith("sha256:") }
                     ?.removePrefix("sha256:")
@@ -57,11 +62,17 @@ object UpdateChecker {
                     failed = false,
                     notes = json.optString("body").takeIf { it.isNotBlank() && it != "null" },
                     sha256 = digest,
+                    apkUrl = assetUrl?.ifEmpty { null },
+                    apkName = asset?.optString("name"),
+                    apkSize = asset?.optLong("size") ?: 0,
+                    checksumsUrl = sums?.optString("browser_download_url")?.ifEmpty { null },
                 )
             } finally {
                 connection.disconnect()
             }
-        }.getOrDefault(UpdateStatus(failed = true))
+        }.getOrElse {
+            UpdateStatus(failed = true, offline = it is UnknownHostException || it is ConnectException)
+        }
     }
 
     /** True when [latest] is a higher dotted version than [current]. */
@@ -75,14 +86,5 @@ object UpdateChecker {
             if (left != right) return left > right
         }
         return false
-    }
-
-    fun openDownload(context: Context, url: String) {
-        runCatching {
-            context.startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-        }
     }
 }

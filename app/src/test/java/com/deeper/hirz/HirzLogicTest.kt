@@ -27,7 +27,7 @@ import java.util.Locale
  * the grace period, the rate limit, and the windows that suspend the lock.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34, 35])
 class HirzLogicTest {
 
     private lateinit var context: Context
@@ -42,12 +42,13 @@ class HirzLogicTest {
     }
 
     @Test
-    fun firstCodeIsStoredAndLaterCodesAreChecked() {
+    fun aChosenCodeIsStoredAndLaterCodesAreChecked() {
         assertFalse(store.hasPin())
-        assertTrue(store.verifyOrSetPin("1234"))
-        assertTrue(store.hasPin())
-        assertTrue(store.verifyOrSetPin("1234"))
-        assertFalse(store.verifyOrSetPin("9999"))
+        assertFalse(store.verifyPin("1234"))
+        assertFalse(store.hasPin())
+        assertTrue(store.setPin("1234"))
+        assertTrue(store.verifyPin("1234"))
+        assertFalse(store.verifyPin("9999"))
     }
 
     @Test
@@ -65,13 +66,13 @@ class HirzLogicTest {
     @Test
     fun repeatedWrongCodesLockTheKeypadOut() {
         store.setPin("1234")
-        repeat(5) { store.verifyOrSetPin("0000") }
+        repeat(5) { store.verifyPin("0000") }
         assertTrue(store.lockoutRemainingMs() > 0)
         // Even the right code is refused while the lockout runs.
-        assertFalse(store.verifyOrSetPin("1234"))
+        assertFalse(store.verifyPin("1234"))
         store.clearFailures()
         assertEquals(0L, store.lockoutRemainingMs())
-        assertTrue(store.verifyOrSetPin("1234"))
+        assertTrue(store.verifyPin("1234"))
     }
 
     @Test
@@ -84,7 +85,7 @@ class HirzLogicTest {
         val reopened = HirzStore.newInstance(context)
         assertTrue(reopened.current.isLocked("com.example.chat"))
         assertNotNull(reopened.current.pinHash)
-        assertTrue(reopened.verifyOrSetPin("1234"))
+        assertTrue(reopened.verifyPin("1234"))
     }
 
     @Test
@@ -198,9 +199,9 @@ class HirzLogicTest {
 
     @Test
     fun noTrustedNetworkMeansNoBypass() {
-        val state = HirzState(trustedWifi = emptySet())
-        assertFalse(Trust.onTrustedWifi(context, state))
-        assertFalse(Trust.atTrustedPlace(context, state))
+        val state = HirzState(trustedWifi = emptyList())
+        assertFalse(Trust.onTrustedWifi(context, state, "com.example.bank"))
+        assertFalse(Trust.atTrustedPlace(context, state, "com.example.bank"))
     }
 }
 

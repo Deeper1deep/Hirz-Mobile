@@ -1,5 +1,6 @@
 package com.deeper.hirz.ui.nav
 
+import com.deeper.hirz.ui.screens.LooksScreen
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -20,10 +21,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -41,6 +44,16 @@ import com.deeper.hirz.R
 import com.deeper.hirz.ui.AppPrefs
 import com.deeper.hirz.ui.Session
 import com.deeper.hirz.ui.auth.VerifyPin
+import com.deeper.hirz.lock.Decoy
+import com.deeper.hirz.lock.DecoyCorner
+import com.deeper.hirz.lock.Guest
+import com.deeper.hirz.lock.SecretCorner
+import com.deeper.hirz.lock.ownerUnlocked
+import com.deeper.hirz.ui.screens.DamagedScreen
+import com.deeper.hirz.ui.screens.DuressScreen
+import com.deeper.hirz.ui.screens.GuestScreen
+import com.deeper.hirz.ui.screens.PhotosScreen
+import com.deeper.hirz.ui.screens.ProtectionScreen
 import com.deeper.hirz.ui.components.HirzIcon
 import com.deeper.hirz.ui.components.Tone
 import com.deeper.hirz.ui.screens.AboutScreen
@@ -82,6 +95,7 @@ fun HirzRoot() {
     val context = LocalContext.current
     val store = rememberStore()
     val navController = rememberNavController()
+    val state by store.state.collectAsState()
     var onboarding by remember {
         val step = AppPrefs.onboardingStep(context)
         mutableStateOf(if (step == null) !store.hasPin() else step != AppPrefs.DONE)
@@ -89,7 +103,8 @@ fun HirzRoot() {
 
     Box(Modifier.fillMaxSize().background(HirzTheme.colors.background)) {
         when {
-            store.hasPin() && !Session.unlocked -> Gate()
+            state.pinHash != null && !Session.unlocked -> Gate()
+            state.damaged -> DamagedScreen(store, Modifier.systemBarsPadding())
             onboarding -> Box(Modifier.systemBarsPadding()) { OnboardingScreen(onDone = { onboarding = false }) }
             else -> HirzNavHost(navController)
         }
@@ -98,13 +113,31 @@ fun HirzRoot() {
 
 @Composable
 private fun Gate() {
-    Box(Modifier.fillMaxSize().systemBarsPadding()) {
+    val context = LocalContext.current
+    val store = rememberStore()
+    // As on the lock screen: the content is padded, the corner is not.
+    Box(Modifier.fillMaxSize()) {
         VerifyPin(
-            store = rememberStore(),
+            modifier = Modifier.systemBarsPadding(),
+            store = store,
             header = { HirzIcon(R.drawable.ic_shield, Tone.ACCENT, 72.dp) },
             title = stringResource(R.string.gate_title),
-            onVerified = { Session.unlock() },
+            onVerified = {
+                Decoy.clear()
+                ownerUnlocked(context)
+                Session.unlock()
+            },
+            // The decoy and its fingerprint switch work here as on a lock screen, or this
+            // screen would be the way to turn them off.
+            check = { pin -> store.checkPin(pin) { Decoy.refuse(store.current) } },
+            onInput = { Decoy.input(store.current) },
+            fingerprintAllowed = {
+                Decoy.fingerprintAllowed() &&
+                    !store.current.duressActive && !Guest.isActive(store.current)
+            },
         )
+        SecretCorner(store, Modifier.align(AbsoluteAlignment.TopLeft))
+        DecoyCorner(store, Modifier.align(AbsoluteAlignment.TopRight))
     }
 }
 
@@ -197,6 +230,11 @@ fun HirzNavHost(navController: NavHostController = rememberNavController()) {
             composable("activity") { ActivityScreen(onBack = back) }
             composable("lockcode") { LockCodeScreen(onDone = back) }
             composable("recovery") { RecoveryScreen(onDone = back) }
+            composable("protection") { ProtectionScreen(onBack = back, onNavigate = open) }
+            composable("guest") { GuestScreen(onBack = back) }
+            composable("duress") { DuressScreen(onBack = back) }
+            composable("looks") { LooksScreen(onBack = back) }
+            composable("photos") { PhotosScreen(onBack = back) }
             composable("updates") { UpdatesScreen(onBack = back) }
             composable("about") { AboutScreen(onBack = back) }
         }

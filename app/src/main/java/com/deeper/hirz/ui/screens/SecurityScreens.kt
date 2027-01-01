@@ -1,5 +1,6 @@
 package com.deeper.hirz.ui.screens
 
+import com.deeper.hirz.data.appLabel
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -155,7 +156,6 @@ fun NotificationsScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}, 
     val request = rememberAccessRequest { tick++ }
     val resumed = rememberOnResume { System.nanoTime() }
     val listener = remember(tick, resumed) { Access.NOTIFICATION_ACCESS.granted(context) }
-    val post = remember(tick, resumed) { Access.POST_NOTIFICATIONS.granted(context) }
     val count = state.lockedApps.size
 
     HirzPage(
@@ -182,20 +182,12 @@ fun NotificationsScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}, 
                 onAction = { request(Access.NOTIFICATION_ACCESS) },
             )
         }
-        if (state.hideNotificationContent && !post) {
-            HirzBanner(
-                stringResource(R.string.notifications_no_post),
-                tone = Tone.DANGER,
-                action = stringResource(R.string.action_allow),
-                onAction = { request(Access.POST_NOTIFICATIONS) },
-            )
-        }
         SectionTitle(stringResource(R.string.notifications_preview))
         HirzCard {
             HirzRow(
                 title = stringResource(R.string.notifications_preview_app),
                 subtitle = stringResource(
-                    if (state.hideNotificationContent) R.string.notif_hidden_text else R.string.notifications_preview_shown,
+                    if (state.hideNotificationContent) R.string.notifications_preview_removed else R.string.notifications_preview_shown,
                 ),
                 icon = R.drawable.ic_bell,
                 tone = Tone.ACCENT,
@@ -203,13 +195,36 @@ fun NotificationsScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}, 
         }
         HirzBanner(stringResource(R.string.notifications_tradeoff), title = stringResource(R.string.notifications_tradeoff_title), tone = Tone.WARNING)
         SectionTitle(stringResource(R.string.notifications_apps))
-        HirzCard {
-            HirzRow(
-                title = pluralStringResource(R.plurals.apps_protected, count, count),
-                subtitle = stringResource(R.string.notifications_no_exceptions),
-                icon = R.drawable.ic_apps,
-                onClick = { onNavigate("apps") },
-            )
+        if (count == 0 || !state.hideNotificationContent) {
+            HirzCard {
+                HirzRow(
+                    title = pluralStringResource(R.plurals.apps_protected, count, count),
+                    subtitle = stringResource(R.string.notifications_exceptions_hint),
+                    icon = R.drawable.ic_apps,
+                    onClick = { onNavigate("apps") },
+                )
+            }
+        } else {
+            val apps = remember(state.lockedApps) {
+                state.lockedApps.map { it to appLabel(context, it) }.sortedBy { it.second.lowercase() }
+            }
+            HirzCard {
+                apps.forEach { (packageName, label) ->
+                    ToggleRow(
+                        label,
+                        packageName in state.notificationExceptions,
+                        { store.setNotificationException(packageName, it) },
+                        subtitle = stringResource(
+                            if (packageName in state.notificationExceptions) {
+                                R.string.notifications_app_shown
+                            } else {
+                                R.string.notifications_app_hidden
+                            },
+                        ),
+                    )
+                }
+            }
+            HirzBanner(stringResource(R.string.notifications_exceptions_hint))
         }
     }
 }
@@ -223,7 +238,7 @@ fun HiddenAccessScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
     var confirm by remember { mutableStateOf(false) }
 
     fun apply(hide: Boolean) {
-        store.setHideIcon(hide)
+        if (!store.setHideIcon(hide)) return
         IconHider.setVisible(context, !hide)
         if (hide) HirzNotifier.showStatus(context, state.lockedApps.size) else HirzNotifier.hideStatus(context)
     }

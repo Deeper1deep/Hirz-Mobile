@@ -13,17 +13,13 @@ import com.deeper.hirz.R
 import com.deeper.hirz.ui.AppPrefs
 
 /**
- * Two notifications, both Hirz's own:
- * a quiet ongoing one that is also the way back in when the icon is hidden,
- * and a content-free notice that replaces a locked app's notification.
+ * The quiet ongoing notification, which is also the way back in when the icon is hidden.
  */
 @SuppressLint("MissingPermission") // guarded by canNotify()
 object HirzNotifier {
 
     private const val CHANNEL_STATUS = "hirz_status"
-    private const val CHANNEL_HIDDEN = "hirz_hidden"
     private const val STATUS_ID = 1001
-    private const val HIDDEN_BASE = 2000
 
     fun ensureChannels(base: Context) {
         val context = AppPrefs.localized(base)
@@ -37,15 +33,9 @@ object HirzNotifier {
             setShowBadge(false)
             description = context.getString(R.string.notif_channel_status_body)
         }
-        val hidden = NotificationChannel(
-            CHANNEL_HIDDEN,
-            context.getString(R.string.notif_channel_hidden),
-            NotificationManager.IMPORTANCE_DEFAULT,
-        ).apply {
-            description = context.getString(R.string.notif_channel_hidden_body)
-        }
         manager.createNotificationChannel(status)
-        manager.createNotificationChannel(hidden)
+        // Earlier versions posted stand-in notices on a channel of their own.
+        manager.deleteNotificationChannel("hirz_hidden")
     }
 
     @SuppressLint("MissingPermission")
@@ -83,29 +73,5 @@ object HirzNotifier {
 
     fun hideStatus(context: Context) {
         runCatching { NotificationManagerCompat.from(context).cancel(STATUS_ID) }
-    }
-
-    /**
-     * Replaces a locked app's notification with one that carries no content:
-     * the app's name and nothing else. The original is cancelled because a
-     * notification listener cannot rewrite another app's notification in place.
-     */
-    @SuppressLint("MissingPermission")
-    fun showHiddenNotice(base: Context, appLabel: String, packageName: String) {
-        val context = AppPrefs.localized(base)
-        if (!canNotify(context)) return
-        ensureChannels(context)
-        val notification = NotificationCompat.Builder(context, CHANNEL_HIDDEN)
-            .setSmallIcon(R.drawable.ic_stat_hirz)
-            .setContentTitle(appLabel)
-            .setContentText(context.getString(R.string.notif_hidden_text))
-            .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setContentIntent(openApp(context))
-            .build()
-        runCatching {
-            NotificationManagerCompat.from(context)
-                .notify(HIDDEN_BASE + (packageName.hashCode() and 0xFFF), notification)
-        }
     }
 }

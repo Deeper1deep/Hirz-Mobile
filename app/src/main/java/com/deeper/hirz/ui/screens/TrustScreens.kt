@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -34,6 +35,7 @@ import androidx.core.location.LocationManagerCompat
 import com.deeper.hirz.R
 import com.deeper.hirz.data.TrustedPlace
 import com.deeper.hirz.lock.Trust
+import com.deeper.hirz.lock.TrustedWifi
 import com.deeper.hirz.ui.Access
 import com.deeper.hirz.ui.components.ConfirmDialog
 import com.deeper.hirz.ui.components.EmptyState
@@ -65,9 +67,14 @@ private fun LocationBanner(granted: Boolean, request: (Access) -> Unit) {
 }
 
 @Composable
-private fun RowActions(name: String, onEdit: () -> Unit, onRemove: () -> Unit) {
+private fun RowActions(name: String, onApps: (() -> Unit)?, onRemove: () -> Unit, onEdit: (() -> Unit)? = null) {
     Row {
-        IconButton(onClick = onEdit) {
+        if (onApps != null) {
+            IconButton(onClick = onApps) {
+                Icon(painterResource(R.drawable.ic_apps), stringResource(R.string.trust_apps_named, name), tint = HirzTheme.colors.accentText, modifier = Modifier.size(20.dp))
+            }
+        }
+        if (onEdit != null) IconButton(onClick = onEdit) {
             Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.edit_named, name), tint = HirzTheme.colors.textSecondary, modifier = Modifier.size(20.dp))
         }
         IconButton(onClick = onRemove) {
@@ -76,27 +83,21 @@ private fun RowActions(name: String, onEdit: () -> Unit, onRemove: () -> Unit) {
     }
 }
 
+/** "2 access points · 3 apps", or why the network opens nothing yet. */
 @Composable
-private fun NameDialog(title: String, initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
-    var text by remember { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it.take(32) },
-                singleLine = true,
-                label = { Text(stringResource(R.string.wifi_name)) },
-                supportingText = { Text(stringResource(R.string.wifi_name_exact)) },
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = { onSave(text.trim()) }, enabled = text.isNotBlank()) { Text(stringResource(R.string.save)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
+private fun wifiSummary(network: TrustedWifi): String {
+    if (network.accessPoints.isEmpty()) return stringResource(R.string.wifi_reverify)
+    val points = pluralStringResource(R.plurals.access_points, network.accessPoints.size, network.accessPoints.size)
+    return "$points \u00B7 ${appsSummary(network.packageNames)}"
 }
+
+@Composable
+private fun appsSummary(packageNames: Set<String>): String =
+    if (packageNames.isEmpty()) {
+        stringResource(R.string.trust_no_apps)
+    } else {
+        pluralStringResource(R.plurals.trust_apps, packageNames.size, packageNames.size)
+    }
 
 @Composable
 fun WifiScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
@@ -105,11 +106,15 @@ fun WifiScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
     val state = store.observe()
     var tick by remember { mutableIntStateOf(0) }
     val request = rememberAccessRequest { tick++ }
-    val granted = rememberOnResume { Access.LOCATION.granted(context) }.let { it || (tick > 0 && Access.LOCATION.granted(context)) }
-    val current = rememberOnResume { Trust.currentSsid(context) } ?: if (tick > 0) Trust.currentSsid(context) else null
-    var editing by remember { mutableStateOf<String?>(null) }
-    var adding by remember { mutableStateOf(false) }
+    val resumed = rememberOnResume { System.nanoTime() }
+    val granted = remember(tick, resumed) { Access.LOCATION.granted(context) }
+    val name = remember(tick, resumed) { Trust.currentSsid(context) }
+    val identity = remember(tick, resumed) { Trust.currentWifi(context) }
+    var picking by remember { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf<String?>(null) }
+
+    val saved = state.trustedWifi.find { it.ssid == name }
+    val verified = identity != null && saved != null && identity.accessPoint in saved.accessPoints
 
     HirzPage(
         title = stringResource(R.string.wifi_title),
@@ -121,19 +126,30 @@ fun WifiScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
         SectionTitle(stringResource(R.string.wifi_current))
         HirzCard {
             HirzRow(
-                title = current ?: stringResource(R.string.wifi_unknown),
+                title = name ?: stringResource(R.string.wifi_unknown),
                 subtitle = stringResource(
                     when {
-                        current == null -> R.string.wifi_unknown_why
-                        current in state.trustedWifi -> R.string.wifi_current_trusted
+                        name == null -> R.string.wifi_unknown_why
+                        !Trust.hasPreciseLocation(context) -> R.string.wifi_unknown_bssid
+                        identity == null -> R.string.wifi_unreadable
+                        verified -> R.string.wifi_verified
+                        saved?.accessPoints?.isNotEmpty() == true -> R.string.wifi_new_access_point
+                        saved != null -> R.string.wifi_reverify
                         else -> R.string.wifi_current_untrusted
                     },
                 ),
                 icon = R.drawable.ic_wifi,
-                tone = if (current in state.trustedWifi) Tone.SUCCESS else Tone.NEUTRAL,
+                tone = if (verified) Tone.SUCCESS else Tone.NEUTRAL,
             )
-            if (current != null && current !in state.trustedWifi) {
-                HirzButton(stringResource(R.string.wifi_trust), { store.trustWifi(current, true) }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            if (identity != null && !verified) {
+                HirzButton(
+                    stringResource(R.string.wifi_verify_current),
+                    {
+                        store.verifyAccessPoint(identity)
+                        picking = identity.ssid
+                    },
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
             }
         }
         SectionTitle(stringResource(R.string.wifi_saved))
@@ -141,34 +157,44 @@ fun WifiScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
             EmptyState(R.drawable.ic_wifi, stringResource(R.string.wifi_empty_title), stringResource(R.string.wifi_empty_body))
         } else {
             HirzCard {
-                state.trustedWifi.sorted().forEach { ssid ->
+                state.trustedWifi.sortedBy { it.ssid }.forEach { network ->
+                    val opens = network.accessPoints.isNotEmpty() && network.packageNames.isNotEmpty()
                     HirzRow(
-                        title = ssid,
-                        subtitle = stringResource(if (ssid == current) R.string.wifi_connected else R.string.wifi_trusted),
+                        title = network.ssid,
+                        subtitle = wifiSummary(network),
                         icon = R.drawable.ic_wifi,
-                        tone = if (ssid == current) Tone.SUCCESS else Tone.NEUTRAL,
-                        trailing = { RowActions(ssid, { editing = ssid }, { removing = ssid }) },
+                        tone = if (opens && network.ssid == name && verified) Tone.SUCCESS else Tone.NEUTRAL,
+                        trailing = {
+                            RowActions(
+                                network.ssid,
+                                // A name that opens nothing yet has no apps to choose.
+                                onApps = if (network.accessPoints.isEmpty()) null else ({ picking = network.ssid }),
+                                onRemove = { removing = network.ssid },
+                            )
+                        },
                         stackTrailing = true,
                     )
                 }
             }
         }
-        HirzOutlineButton(stringResource(R.string.wifi_add_by_name), { adding = true }, Modifier.padding(horizontal = PageGutter, vertical = 8.dp))
         HirzBanner(stringResource(R.string.wifi_rule), title = stringResource(R.string.when_it_applies))
     }
 
-    if (adding) {
-        NameDialog(stringResource(R.string.wifi_add_by_name), "", { store.trustWifi(it, true); adding = false }) { adding = false }
-    }
-    editing?.let { old ->
-        NameDialog(stringResource(R.string.edit_named, old), old, { store.renameWifi(old, it); editing = null }) { editing = null }
+    picking?.let { ssid ->
+        val network = state.trustedWifi.find { it.ssid == ssid } ?: return@let
+        TrustedAppsPicker(
+            state,
+            network.packageNames,
+            onSave = { store.setWifiApps(ssid, it); picking = null },
+            onDismiss = { picking = null },
+        )
     }
     removing?.let { ssid ->
         ConfirmDialog(
             stringResource(R.string.remove_named, ssid),
             stringResource(R.string.wifi_remove_body),
             stringResource(R.string.remove),
-            onConfirm = { store.trustWifi(ssid, false); removing = null },
+            onConfirm = { store.removeWifi(ssid); removing = null },
             onDismiss = { removing = null },
         )
     }
@@ -263,14 +289,22 @@ fun PlacesScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
     var draft by remember { mutableStateOf<Location?>(null) }
     var editing by remember { mutableStateOf<Int?>(null) }
     var removing by remember { mutableStateOf<Int?>(null) }
+    var picking by remember { mutableStateOf<Int?>(null) }
+    var mocked by remember { mutableStateOf(false) }
 
     fun locate(then: (Location) -> Unit) {
         locating = true
         failed = false
+        mocked = false
         freshFix(context) { location ->
             locating = false
             tick++
-            if (location == null) failed = true else then(location)
+            when {
+                location == null -> failed = true
+                // A made-up position is never saved as a place.
+                Trust.isMock(location) -> mocked = true
+                else -> then(location)
+            }
         }
     }
 
@@ -322,16 +356,19 @@ fun PlacesScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
                     val radius = stringResource(R.string.place_radius, place.radiusMeters.roundToInt().toString())
                     HirzRow(
                         title = place.label,
-                        subtitle = "$radius · $where",
+                        subtitle = "$radius · ${appsSummary(place.packageNames)} · $where",
                         icon = R.drawable.ic_place,
-                        tone = if (inside == true) Tone.SUCCESS else Tone.NEUTRAL,
-                        trailing = { RowActions(place.label, { editing = index }, { removing = index }) },
+                        tone = if (inside == true && place.packageNames.isNotEmpty()) Tone.SUCCESS else Tone.NEUTRAL,
+                        trailing = { RowActions(place.label, { picking = index }, { removing = index }, onEdit = { editing = index }) },
                         stackTrailing = true,
                     )
                 }
             }
         }
         if (failed) HirzBanner(stringResource(R.string.fix_failed), tone = Tone.DANGER)
+        if (mocked) {
+            HirzBanner(stringResource(R.string.places_location_mock_message), tone = Tone.DANGER, title = stringResource(R.string.places_location_mock))
+        }
         HirzButton(
             stringResource(if (locating) R.string.locating else R.string.place_add),
             enabled = !locating,
@@ -351,9 +388,20 @@ fun PlacesScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
             150f,
             onSave = { name, radius ->
                 store.addPlace(TrustedPlace(name, location.latitude, location.longitude, radius))
+                // Straight on to its apps: a place with none opens nothing.
+                picking = state.places.size
                 draft = null
             },
             onDismiss = { draft = null },
+        )
+    }
+    picking?.let { index ->
+        val place = state.places.getOrNull(index) ?: return@let
+        TrustedAppsPicker(
+            state,
+            place.packageNames,
+            onSave = { store.updatePlaceAt(index, place.copy(packageNames = it)); picking = null },
+            onDismiss = { picking = null },
         )
     }
     editing?.let { index ->

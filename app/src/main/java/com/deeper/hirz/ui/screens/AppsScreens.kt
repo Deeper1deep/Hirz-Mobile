@@ -282,7 +282,7 @@ fun AppDetailScreen(
         }
         SectionTitle(stringResource(R.string.notifications_title))
         HirzCard {
-            val hidden = locked && state.hideNotificationContent
+            val hidden = locked && state.hideNotificationContent && packageName !in state.notificationExceptions
             HirzRow(
                 title = stringResource(R.string.detail_notifications),
                 subtitle = stringResource(R.string.detail_notifications_global),

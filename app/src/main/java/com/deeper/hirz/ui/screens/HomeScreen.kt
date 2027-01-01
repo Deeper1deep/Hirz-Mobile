@@ -145,6 +145,8 @@ fun HomeScreen(
             }
         }
 
+        ProblemBanners()
+
         if (state.hasPinWithoutRecovery()) {
             HirzBanner(
                 stringResource(R.string.recovery_missing_body),

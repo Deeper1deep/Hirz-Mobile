@@ -1,6 +1,14 @@
 package com.deeper.hirz.ui.screens
 
+import com.deeper.hirz.data.HirzState
+import com.deeper.hirz.data.HirzStore
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.platform.testTag
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,6 +45,8 @@ import com.deeper.hirz.BuildConfig
 import com.deeper.hirz.R
 import com.deeper.hirz.data.appLabel
 import com.deeper.hirz.system.UpdateChecker
+import com.deeper.hirz.system.UpdateStage
+import com.deeper.hirz.system.Updater
 import com.deeper.hirz.system.UpdateStatus
 import com.deeper.hirz.ui.AppPrefs
 import com.deeper.hirz.ui.LanguageMode
@@ -63,6 +73,8 @@ import com.deeper.hirz.ui.formatDay
 import com.deeper.hirz.ui.formatTime
 import com.deeper.hirz.ui.theme.HirzTheme
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 
 private val graceOptions = listOf(15, 30, 60, 120, 300)
 
@@ -78,14 +90,17 @@ private fun languageLabel(mode: LanguageMode) = when (mode) {
     LanguageMode.SYSTEM -> R.string.language_system
 }
 
-private fun graceLabel(context: Context, seconds: Int): String = if (seconds < 60) {
+internal fun graceLabel(context: Context, seconds: Int): String = if (seconds < 60) {
     context.resources.getQuantityString(R.plurals.seconds, seconds, seconds)
 } else {
     context.resources.getQuantityString(R.plurals.minutes, seconds / 60, seconds / 60)
 }
 
+private fun decoyCountLabel(context: Context, count: Int): String =
+    context.resources.getQuantityString(R.plurals.decoy_times, count, count)
+
 @Composable
-private fun <T> ChoiceDialog(
+internal fun <T> ChoiceDialog(
     title: String,
     options: List<T>,
     selected: T,
@@ -106,7 +121,7 @@ private fun <T> ChoiceDialog(
     )
 }
 
-private enum class Picker { THEME, LANGUAGE, GRACE }
+private enum class Picker { THEME, LANGUAGE, GRACE, DECOY_COUNT, DECOY_IDLE }
 
 @Composable
 fun SettingsScreen(modifier: Modifier = Modifier, onNavigate: (String) -> Unit = {}) {
@@ -132,6 +147,12 @@ fun SettingsScreen(modifier: Modifier = Modifier, onNavigate: (String) -> Unit =
                 icon = R.drawable.ic_info,
                 onClick = { picker = Picker.LANGUAGE },
             )
+            HirzRow(
+                title = stringResource(R.string.lockstyle_title),
+                subtitle = stringResource(AppPrefs.lockTheme(context).title),
+                icon = R.drawable.ic_key,
+                onClick = { onNavigate("looks") },
+            )
         }
         SectionTitle(stringResource(R.string.settings_authentication))
         HirzCard {
@@ -143,6 +164,27 @@ fun SettingsScreen(modifier: Modifier = Modifier, onNavigate: (String) -> Unit =
                 tone = if (state.recoveryHash != null) Tone.NEUTRAL else Tone.WARNING,
                 onClick = { onNavigate("recovery") },
             )
+            ToggleRow(
+                stringResource(R.string.decoy_title),
+                state.decoyEnabled,
+                { store.setDecoyEnabled(it) },
+                subtitle = stringResource(R.string.decoy_body),
+                icon = R.drawable.ic_hidden,
+            )
+            if (state.decoyEnabled) {
+                HirzRow(
+                    title = stringResource(R.string.decoy_count_title),
+                    subtitle = decoyCountLabel(context, state.decoyCount),
+                    icon = R.drawable.ic_key,
+                    onClick = { picker = Picker.DECOY_COUNT },
+                )
+                HirzRow(
+                    title = stringResource(R.string.decoy_idle_title),
+                    subtitle = graceLabel(context, state.decoyIdleSeconds),
+                    icon = R.drawable.ic_clock,
+                    onClick = { picker = Picker.DECOY_IDLE },
+                )
+            }
             HirzRow(
                 title = stringResource(R.string.grace_title),
                 subtitle = graceLabel(context, state.autoLockSeconds),
@@ -154,6 +196,7 @@ fun SettingsScreen(modifier: Modifier = Modifier, onNavigate: (String) -> Unit =
                 subtitle = stringResource(R.string.biometric_body),
                 icon = R.drawable.ic_fingerprint,
             )
+            HirzRow(title = stringResource(R.string.protection_title), icon = R.drawable.ic_shield, onClick = { onNavigate("protection") })
         }
         SectionTitle(stringResource(R.string.security_privacy))
         HirzCard {
@@ -208,6 +251,22 @@ fun SettingsScreen(modifier: Modifier = Modifier, onNavigate: (String) -> Unit =
             onPick = { store.setAutoLockSeconds(it); picker = null },
             onDismiss = { picker = null },
         )
+        Picker.DECOY_COUNT -> ChoiceDialog(
+            stringResource(R.string.decoy_count_title),
+            HirzState.DECOY_COUNTS,
+            state.decoyCount,
+            { decoyCountLabel(context, it) },
+            onPick = { store.setDecoyCount(it); picker = null },
+            onDismiss = { picker = null },
+        )
+        Picker.DECOY_IDLE -> ChoiceDialog(
+            stringResource(R.string.decoy_idle_title),
+            HirzState.DECOY_IDLE_SECONDS,
+            state.decoyIdleSeconds,
+            { graceLabel(context, it) },
+            onPick = { store.setDecoyIdleSeconds(it); picker = null },
+            onDismiss = { picker = null },
+        )
         null -> Unit
     }
 }
@@ -222,6 +281,19 @@ private fun PinHeaderIcon() {
 fun LockCodeScreen(modifier: Modifier = Modifier, onDone: () -> Unit = {}) {
     val store = rememberStore()
     var verified by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    var dropped by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val clash = stringResource(R.string.code_clash)
+
+    if (dropped) {
+        AlertDialog(
+            onDismissRequest = onDone,
+            title = { Text(stringResource(R.string.duress_title)) },
+            text = { Text(stringResource(R.string.duress_dropped)) },
+            confirmButton = { TextButton(onClick = onDone) { Text(stringResource(R.string.ok)) } },
+        )
+    }
 
     HirzPage(title = null, modifier = modifier, onBack = onDone, scroll = false) {
         if (!verified) {
@@ -234,7 +306,29 @@ fun LockCodeScreen(modifier: Modifier = Modifier, onDone: () -> Unit = {}) {
                 allowRecovery = false,
             )
         } else {
-            NewPinFlow(header = { PinHeaderIcon() }, onChosen = { store.setPin(it); onDone() })
+            NewPinFlow(
+                header = { PinHeaderIcon() },
+                problem = problem,
+                onTyping = { problem = null },
+                onChosen = { pin ->
+                    val state = store.current
+                    val hadDuress = state.duressHash != null
+                    fun done(saved: Boolean) {
+                        when {
+                            !saved -> problem = clash
+                            // Say it now: the duress code stopped working with the old code.
+                            hadDuress -> dropped = true
+                            else -> onDone()
+                        }
+                    }
+                    if (state.guestPinHash == null && state.duressHash == null) {
+                        done(store.setPin(pin))
+                    } else {
+                        // Comparing with the other codes takes a moment: keep it off the screen's thread.
+                        scope.launch { done(withContext(Dispatchers.Default) { store.setPin(pin) }) }
+                    }
+                },
+            )
         }
     }
 }
@@ -258,6 +352,31 @@ fun RecoveryCodeCard(code: String) {
             )
         }
     }
+}
+
+/**
+ * The code is typed back before Hirz treats it as saved, which proves that what was
+ * written down is what unlocks. [onConfirmed] receives whether the two match.
+ */
+@Composable
+fun RecoveryConfirmField(store: HirzStore, code: String, onConfirmed: (Boolean) -> Unit) {
+    var typed by rememberSaveable(code) { mutableStateOf("") }
+    val matches = store.sameRecoveryCode(typed, code)
+    OutlinedTextField(
+        value = typed,
+        onValueChange = {
+            typed = it.take(20)
+            onConfirmed(store.sameRecoveryCode(typed, code))
+        },
+        label = { Text(stringResource(R.string.recovery_type_back)) },
+        supportingText = {
+            Text(stringResource(if (matches) R.string.recovery_matches else R.string.recovery_type_back_hint))
+        },
+        singleLine = true,
+        textStyle = MaterialTheme.typography.titleLarge.copy(textDirection = TextDirection.Ltr, textAlign = TextAlign.Center),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = PageGutter, vertical = 8.dp).testTag("recovery-type-back"),
+    )
 }
 
 @Composable
@@ -287,8 +406,16 @@ fun RecoveryScreen(modifier: Modifier = Modifier, onDone: () -> Unit = {}) {
             HirzBanner(stringResource(R.string.recovery_explain))
             val shown = code
             if (shown != null) {
+                var confirmed by remember(shown) { mutableStateOf(false) }
                 RecoveryCodeCard(shown)
-                HirzButton(stringResource(R.string.recovery_saved), onDone, Modifier.padding(horizontal = PageGutter, vertical = 8.dp))
+                HirzBanner(stringResource(R.string.recovery_how))
+                RecoveryConfirmField(store, shown) { confirmed = it }
+                HirzButton(
+                    stringResource(R.string.recovery_saved),
+                    onDone,
+                    Modifier.padding(horizontal = PageGutter, vertical = 8.dp),
+                    enabled = confirmed,
+                )
             } else {
                 if (state.recoveryHash != null) HirzBanner(stringResource(R.string.recovery_replace), tone = Tone.WARNING)
                 HirzButton(
@@ -350,8 +477,8 @@ fun ActivityScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
 }
 
 /**
- * The update check. Hirz only reads the latest release; the browser downloads
- * and Android installs, and the screen says exactly that.
+ * The update check, and for a newer release the download, the checks on it and the
+ * hand-over to Android's installer (see [UpdateSection]).
  */
 @Composable
 fun UpdatesScreen(
@@ -361,7 +488,7 @@ fun UpdatesScreen(
 ) {
     val context = LocalContext.current
     val version = BuildConfig.VERSION_NAME
-    var status by remember { mutableStateOf(initial) }
+    var status by remember { mutableStateOf(Updater.release?.takeIf { Updater.busy || Updater.stage.value != UpdateStage.Idle } ?: initial) }
     var checking by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val newer = status.checked && UpdateChecker.isNewer(status.latestVersion, version)
@@ -381,7 +508,12 @@ fun UpdatesScreen(
                 LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
             }
         }
-        if (status.failed) HirzBanner(stringResource(R.string.updates_failed), tone = Tone.DANGER)
+        if (status.failed) {
+            HirzBanner(
+                stringResource(if (status.offline) R.string.update_no_network else R.string.updates_failed),
+                tone = Tone.DANGER,
+            )
+        }
         if (status.checked && !newer) HirzBanner(stringResource(R.string.updates_current), tone = Tone.SUCCESS)
         if (newer) {
             status.notes?.let {
@@ -396,31 +528,17 @@ fun UpdatesScreen(
                     )
                 }
             }
-            status.sha256?.let {
-                SectionTitle(stringResource(R.string.updates_checksum))
-                HirzCard {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
-                        color = HirzTheme.colors.textSecondary,
-                        modifier = Modifier.padding(16.dp),
-                    )
-                }
-            }
-            HirzBanner(stringResource(R.string.updates_handoff))
-            status.downloadUrl?.let { url ->
-                HirzButton(
-                    stringResource(R.string.updates_download),
-                    { UpdateChecker.openDownload(context, url) },
-                    Modifier.padding(horizontal = PageGutter, vertical = 8.dp),
-                )
-            }
+            UpdateSection(status)
         }
         val check = {
             scope.launch {
                 checking = true
                 status = UpdateStatus()
                 status = UpdateChecker.check(version)
+                if (status.checked) {
+                    if (UpdateChecker.isNewer(status.latestVersion, version)) Updater.restore(context, status)
+                    else Updater.clear(context)
+                }
                 checking = false
             }
             Unit
@@ -447,8 +565,25 @@ fun AboutScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
             Spacer(Modifier.height(8.dp))
             Text(BuildConfig.VERSION_NAME, style = MaterialTheme.typography.labelMedium, color = HirzTheme.colors.textSecondary)
         }
+        // The developer, by hand and not by any network call: the row hands the link to
+        // Telegram or to a browser and does nothing else.
+        val context = LocalContext.current
+        HirzRow(
+            title = stringResource(R.string.about_developer),
+            subtitle = stringResource(R.string.about_developer_handle),
+            icon = R.drawable.ic_info,
+            onClick = { openDeveloper(context) },
+        )
         HirzBanner(stringResource(R.string.about_privacy), title = stringResource(R.string.security_privacy))
         HirzBanner(stringResource(R.string.limits_body), title = stringResource(R.string.limits_title))
         HirzBanner(stringResource(R.string.about_licences))
     }
+}
+
+/** Hands the developer's link to Telegram or a browser. No network of our own. */
+private fun openDeveloper(context: Context) {
+    val url = context.getString(R.string.about_developer_link)
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(intent) }
 }

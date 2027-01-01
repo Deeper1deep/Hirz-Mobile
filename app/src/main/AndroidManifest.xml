@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- The only network use in Hirz is the update check (see spec 3.6). -->
+    <!-- The only network use in Hirz is checking for and downloading updates (see spec 3.6). -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Listing the apps a person can lock, and knowing which one is in front. -->
@@ -11,8 +11,23 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.USE_FINGERPRINT" android:maxSdkVersion="29" />
+    <!-- Reading the name of the connected Wi-Fi, for trusted networks. Android refuses that without this. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!-- Only for the intruder photo, asked for when the owner turns it on. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.front" android:required="false" />
+    <!-- Only for quieting the phone under duress; the owner grants it in system settings. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <!-- So a restart never leaves the phone quieted. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- To hand a verified update to Android's installer; the owner allows it in system settings. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:name=".HirzApp"
@@ -28,7 +43,8 @@
             android:name=".MainActivity"
             android:exported="false"
             android:label="@string/app_name"
-            android:theme="@style/Theme.Hirz" />
+            android:theme="@style/Theme.Hirz"
+            android:windowSoftInputMode="adjustResize" />
 
         <!-- The launcher entry lives on an alias, so hiding the icon can switch it
              off while the dial code stays the way back in. -->
@@ -45,15 +61,54 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- Lets the installer, and nothing else, read a downloaded update. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
+
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- The hourly look at whether protection is running. -->
+        <receiver
+            android:name=".HealthReceiver"
+            android:exported="false" />
+
         <!-- The lock itself, drawn over the app the user just opened. -->
         <activity
             android:name=".lock.LockActivity"
             android:excludeFromRecents="true"
-            android:taskAffinity=""
+            android:autoRemoveFromRecents="true"
+            android:taskAffinity="${applicationId}.lock"
             android:exported="false"
             android:launchMode="singleTop"
             android:showOnLockScreen="true"
-            android:theme="@style/Theme.Hirz" />
+            android:theme="@style/Theme.Hirz"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- The same lock as a dialog, over an installer or permission window. -->
+        <activity
+            android:name=".lock.LockGateActivity"
+            android:excludeFromRecents="true"
+            android:autoRemoveFromRecents="true"
+            android:taskAffinity="${applicationId}.gate"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:showOnLockScreen="true"
+            android:theme="@style/Theme.Hirz.Gate"
+            android:windowSoftInputMode="adjustResize" />
 
         <!-- Hides the content of a locked app's notifications. -->
         <service
@@ -93,9 +148,11 @@
         </service>
 
         <!-- Feature 1: *#*#4479#*#* opens the app when the launcher icon is gone. -->
+        <!-- Exported for the telephony process only: see SecretCodeReceiver. -->
         <receiver
             android:name=".SecretCodeReceiver"
-            android:exported="true">
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
             <intent-filter>
                 <action android:name="android.provider.Telephony.SECRET_CODE" />
                 <data

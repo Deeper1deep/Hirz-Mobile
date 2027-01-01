@@ -1,5 +1,11 @@
 package com.deeper.hirz
 
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.hasSetTextAction
 import android.content.Context
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -20,7 +26,7 @@ import org.robolectric.annotation.Config
 
 /** With a code set, Hirz must ask for it before showing anything. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34, 35])
 class AppGateTest {
 
     @get:Rule
@@ -30,6 +36,7 @@ class AppGateTest {
 
     @Before
     fun setUp() {
+        com.deeper.hirz.ui.auth.codeDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
         HirzStore.get(context).apply {
             reset()
             setPin("1234")
@@ -40,7 +47,10 @@ class AppGateTest {
 
     private fun show() = compose.setContent { HirzTheme { HirzRoot() } }
 
-    private fun type(code: String) = code.forEach { compose.onNodeWithTag("key-$it").performClick() }
+    private fun type(code: String) {
+        code.forEach { compose.onNodeWithTag("key-$it").performClick() }
+        compose.onNodeWithTag("code-done").performClick()
+    }
 
     private fun text(id: Int) = compose.onNodeWithText(context.getString(id))
 
@@ -67,5 +77,21 @@ class AppGateTest {
         compose.runOnIdle { Session.lock() }
         text(R.string.gate_title).assertExists()
         text(R.string.nav_home).assertDoesNotExist()
+    }
+
+    @Test
+    fun aRecoveryCodeReallyUnlocksAndSetsANewCode() {
+        val store = HirzStore.get(context)
+        val code = store.createRecoveryCode()!!
+        show()
+        text(R.string.lock_forgot).performScrollTo().performClick()
+        compose.onNode(hasSetTextAction()).performTextInput(code)
+        text(R.string.recovery_verify).performScrollTo().performClick()
+        type("5678")
+        type("5678")
+        text(R.string.nav_home).assertExists()
+        assertTrue(store.verifyPin("5678"))
+        assertFalse(store.verifyPin("1234"))
+        assertNull(store.current.recoveryHash)
     }
 }
