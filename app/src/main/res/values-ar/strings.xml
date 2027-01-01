@@ -316,6 +316,7 @@
     <string name="photos_delete_body">لا يمكن استرجاعها.</string>
     <string name="face_down_title">القفل عند قلب الهاتف</string>
     <string name="face_down_body">لا تفتح البصمة شيئًا والهاتف مقلوب على شاشته.</string>
+    <string name="grace_immediately">فوراً</string>
     <string name="grace_title">القفل من جديد بعد</string>
     <string name="biometric_title">البصمة</string>
     <string name="biometric_body">تظهر تلقائيًا عند تسجيل بصمة في هذا الهاتف.</string>

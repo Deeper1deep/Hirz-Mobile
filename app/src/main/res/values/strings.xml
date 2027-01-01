@@ -318,6 +318,7 @@
     <string name="photos_delete_body">It cannot be brought back.</string>
     <string name="face_down_title">Face-down lock</string>
     <string name="face_down_body">The fingerprint does not open anything while the phone lies screen down.</string>
+    <string name="grace_immediately">Immediately</string>
     <string name="grace_title">Lock again after</string>
     <string name="biometric_title">Fingerprint</string>
     <string name="biometric_body">Offered automatically when a fingerprint is set up on this phone.</string>

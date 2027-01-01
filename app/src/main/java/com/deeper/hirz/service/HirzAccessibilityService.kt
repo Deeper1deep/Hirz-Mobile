@@ -182,6 +182,7 @@ class HirzAccessibilityService : AccessibilityService() {
         // Home, or any other app, means whatever was waiting to be covered has gone.
         if (isApp(packageName)) {
             lastApp = packageName
+            AppPrefs.setLastApp(this, packageName)
             if (packageName != passedOver) {
                 passedOver = null
                 handler.removeCallbacks(recheck)
@@ -249,14 +250,23 @@ class HirzAccessibilityService : AccessibilityService() {
         // up short-lived ones, and that threw the owner out of the app he had just opened.
         // But one that covers the whole screen, over a locked app that was the last to come
         // to the front, is that app as far as anyone can tell, and gets its lock screen.
-        val front = lastApp
+        // The app is remembered on disk too: a restart of the service would otherwise lose the
+        // only clue to whose window this is.
+        val front = lastApp ?: AppPrefs.lastApp(this)
         if (full == null && front != null && front != homePackage && front !in windowed &&
-            unnamedOnTop(records, size) && state.isLocked(front) && exemption(state, front) == null &&
-            !LockPresence.isShowing(front) && SystemClock.elapsedRealtime() - dismissedAt >= DISMISS_QUIET_MS
+            unnamedOnTop(records, size) && !LockPresence.isShowing(front) &&
+            SystemClock.elapsedRealtime() - dismissedAt >= DISMISS_QUIET_MS
         ) {
-            guard(front, from = "unnamed")
-        }
-        if (unnamed.look(front.orEmpty(), decision.unsure)) {
+            if (state.isLocked(front) && exemption(state, front) == null) {
+                guard(front, from = "unnamed")
+            } else if (unnamed.look(front, decision.unsure)) {
+                // Android never named this window and it covers the whole screen. If the app
+                // under it is not the one it belongs to, a locked app's content is on the glass,
+                // so after the last look the lock goes up over it. He is not sent home: he types
+                // his code and carries on where he was.
+                guard(front, from = "unnamed-given-up", evenIfNotLocked = true)
+            }
+        } else if (unnamed.look(front.orEmpty(), decision.unsure)) {
             LockTrace.log(this, "front", "window that cannot be identified: left alone")
         }
     }
@@ -382,10 +392,11 @@ class HirzAccessibilityService : AccessibilityService() {
         className: String = "",
         from: String? = null,
         since: Long = SystemClock.elapsedRealtime(),
+        evenIfNotLocked: Boolean = false,
     ) {
         val store = HirzStore.get(this)
         val state = store.current
-        if (!state.isLocked(packageName)) return
+        if (!evenIfNotLocked && !state.isLocked(packageName)) return
         // One line per step, into the same file the camera writes to. Nothing here reads
         // the screen: the package, the class Android reported, and the times only.
         fun note(outcome: String) {

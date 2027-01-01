@@ -34,6 +34,7 @@ object AppPrefs {
     private const val LANGUAGE = "language"
     private const val ONBOARDING = "onboardingStep"
     private const val LOCK_THEME = "lockTheme"
+    private const val LAST_APP = "lastApp"
 
     /** Stored step once onboarding is complete. */
     const val DONE = -1
@@ -41,6 +42,18 @@ object AppPrefs {
     private val themeFlow = MutableStateFlow<ThemeMode?>(null)
 
     private fun prefs(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    /**
+     * The last real app that came to the front, kept across a restart of the service. A window
+     * Android will not name can only be credited to the app it sits over, and losing that on a
+     * restart would leave a locked app's window bare.
+     */
+    fun lastApp(context: Context): String? = prefs(context).getString(LAST_APP, null)
+
+    fun setLastApp(context: Context, packageName: String) {
+        if (prefs(context).getString(LAST_APP, null) == packageName) return
+        prefs(context).edit().putString(LAST_APP, packageName).apply()
+    }
 
     fun theme(context: Context): StateFlow<ThemeMode?> {
         if (themeFlow.value == null) {
