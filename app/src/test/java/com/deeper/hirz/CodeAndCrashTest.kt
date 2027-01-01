@@ -53,6 +53,10 @@ class CodeAndCrashTest {
     @Before
     fun setUp() {
         com.deeper.hirz.ui.auth.codeDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
+        // The provider remembers the first test's folders for the life of the process.
+        androidx.core.content.FileProvider::class.java.getDeclaredField("sCache")
+            .apply { isAccessible = true }
+            .let { (it.get(null) as MutableMap<*, *>).clear() }
         store = HirzStore.get(context)
         store.reset()
         store.setDeadMode(false)
@@ -174,6 +178,7 @@ class CodeAndCrashTest {
         assertFalse(LockGuard.isUnlocked(bank))
         assertTrue(CrashGuard.hasTrouble(context))
         assertNotNull(notifications().getNotification(1100))
+        assertNotNull(CrashGuard.shareLatest(context))
     }
 
     @Test

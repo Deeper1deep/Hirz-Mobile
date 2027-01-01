@@ -74,6 +74,9 @@ class HirzAccessibilityService : AccessibilityService() {
     /** Where the lock dialog was last put, so that it can follow its window. */
     private var gated: Pair<String, WindowBox>? = null
 
+    /** The app whose covers gave way to the lock screen. */
+    private var raised: String? = null
+
     private val trust by lazy { TrustCache(applicationContext, ::onTrustAnswer) }
     private var dismissedAt = -DISMISS_QUIET_MS
     private val rescan = Runnable { CrashGuard.run(this, "window scan") { scan() } }
@@ -120,8 +123,12 @@ class HirzAccessibilityService : AccessibilityService() {
     override fun onCreate() {
         super.onCreate()
         LockPresence.watcher = watcher
-        windowCovers.held = { app -> LockPresence.isShowing(app) || (cover.isUp && cover.target == app) }
+        // Only after a fallback: an ordinary lock screen leaves the app's pop-up covered.
+        windowCovers.held = { app ->
+            app == raised && (LockPresence.isShowing(app) || (cover.isUp && cover.target == app))
+        }
         windowCovers.raise = { app ->
+            raised = app
             LockPresence.request(app)
             fullScreenGate(app)
         }
@@ -326,8 +333,6 @@ class HirzAccessibilityService : AccessibilityService() {
         val app = target.packageName
         val now = SystemClock.elapsedRealtime()
         if (now - dismissedAt < DISMISS_QUIET_MS) return
-        // Asked for and still on its way.
-        if (cover.isUp && cover.target == app) return
         val density = resources.displayMetrics.density
         val box = WindowPlan.gateBox(
             target.box,
@@ -344,6 +349,8 @@ class HirzAccessibilityService : AccessibilityService() {
             }
             return
         }
+        // Asked for and still on its way.
+        if (cover.isUp && cover.target == app) return
         gated = app to box
         if (LockPresence.request(app)) HirzStore.get(this).logAsync(ActivityEntry.Kind.AUTO_LOCK, app)
         cover.show(app, box)

@@ -79,6 +79,8 @@ class HardeningTest {
     fun setUp() {
         // The store is one per process and would otherwise keep the last test's files.
         HirzStore::class.java.getDeclaredField("instance").apply { isAccessible = true }.set(null, null)
+        // Other tests check codes in place, and the setting is one per process.
+        com.deeper.hirz.ui.auth.codeDispatcher = kotlinx.coroutines.Dispatchers.Default
         store.reset()
         store.setPin("1234")
         store.setDeadMode(false)
