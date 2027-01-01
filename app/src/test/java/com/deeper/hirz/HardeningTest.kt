@@ -158,8 +158,12 @@ class HardeningTest {
                 shadowOf(sensor).setIsHardwareDetected(true)
                 // No finger enrolled: a face the system prompt would take must not count.
                 assertFalse(com.deeper.hirz.system.Fingerprint.available(activity))
-                com.deeper.hirz.system.Fingerprint.platformPrompt(activity, android.os.CancellationSignal()) {}
-                assertNotNull(org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog())
+                var opened = false
+                com.deeper.hirz.system.Fingerprint.platformPrompt(activity, android.os.CancellationSignal()) { opened = true }
+                // The sensor's own answer is what counts, not the system prompt's.
+                runCatching { shadowOf(sensor).authenticationSucceeds() }
+                shadowOf(Looper.getMainLooper()).idle()
+                assertTrue(opened)
             }
         }
     }
