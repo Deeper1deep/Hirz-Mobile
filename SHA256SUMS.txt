@@ -1,1 +1,1 @@
-9123bc6e8ab97b486850d9577cf24b635e8bcea19adf4be0a5cee0aa2602ea37  dist/hirz.apk
+5f51e82713f7ffc0c588fc3d5da88f6b0b3bc6a208f7bc713edc037119fc7f12  dist/hirz.apk
