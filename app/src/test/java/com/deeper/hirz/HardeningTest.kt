@@ -77,6 +77,10 @@ class HardeningTest {
 
     @Before
     fun setUp() {
+        // The store is one per process and would otherwise keep the last test's files.
+        HirzStore::class.java.getDeclaredField("instance").apply { isAccessible = true }.set(null, null)
+        // Other tests check codes in place, and the setting is one per process.
+        com.deeper.hirz.ui.auth.codeDispatcher = kotlinx.coroutines.Dispatchers.Default
         store.reset()
         store.setPin("1234")
         store.setDeadMode(false)
@@ -95,7 +99,7 @@ class HardeningTest {
         shadowOf(Looper.getMainLooper()).idle()
         LockActivity.faultForTest = null
         Trust.readWifi = realWifi
-        CrashGuard.appOpened(context)
+        context.getSharedPreferences("hirz.crash", Context.MODE_PRIVATE).edit().clear().commit()
         store.reset()
     }
 
@@ -141,6 +145,45 @@ class HardeningTest {
     private fun damage(file: String, key: String, change: (String) -> String) {
         val before = raw(file).getString(key, null) ?: "{}"
         raw(file).edit().putString(key, change(before)).commit()
+    }
+
+    // Added with the fixes.
+
+    @Test
+    @Config(sdk = [29])
+    fun onAndroidTenOnlyTheFingerprintSensorIsAsked() {
+        ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val sensor = activity.getSystemService(android.hardware.fingerprint.FingerprintManager::class.java)
+                shadowOf(sensor).setIsHardwareDetected(true)
+                // No finger enrolled: a face the system prompt would take must not count.
+                assertFalse(com.deeper.hirz.system.Fingerprint.available(activity))
+                com.deeper.hirz.system.Fingerprint.platformPrompt(activity, android.os.CancellationSignal()) {}
+                assertNotNull(org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog())
+            }
+        }
+    }
+
+    @Test
+    fun theLockDialogFollowsAWindowThatMoves() {
+        val settings = "com.android.permissioncontroller"
+        com.deeper.hirz.ui.AppPrefs.setOnboardingStep(context, com.deeper.hirz.ui.AppPrefs.DONE)
+        val service = service()
+        val behind = WindowRecord(1, WindowKind.APPLICATION, news, whole, layer = 1)
+        service.windowsChanged(behind, WindowRecord(2, WindowKind.APPLICATION, settings, WindowBox(20, 100, 391, 780), layer = 2))
+        assertEquals(1, starts().size)
+        LockPresence.shown(settings)
+        service.windowsChanged(behind, WindowRecord(2, WindowKind.APPLICATION, settings, WindowBox(20, 300, 391, 880), layer = 2))
+        assertEquals(1, starts().size)
+    }
+
+    @Test
+    fun protectionThatIsNotRunningIsReportedAfterARestart() {
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        BootReceiver().onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
+        pass(10_000)
+        val manager = context.getSystemService(NotificationManager::class.java)
+        assertNotNull(shadowOf(manager).getNotification(1102))
     }
 
     // 1. A damaged or missing state never opens the app.
