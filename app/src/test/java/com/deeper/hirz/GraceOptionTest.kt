@@ -102,7 +102,8 @@ class GraceOptionTest {
             compose.waitForIdle()
             scenario.onActivity { assertTrue(it.isFinishing) }
         }
-        // What the window scan does when the app's window is no longer on screen.
+        // The app is on screen, then he leaves it: that is when the entry goes.
+        LockGuard.keepOpen(setOf(locked))
         LockGuard.keepOpen(emptySet())
         assertFalse(LockGuard.isUnlocked(locked))
         assertFalse(LockGuard.isHeldOpen(locked))
