@@ -17,6 +17,7 @@ import com.deeper.hirz.system.Health
 import com.deeper.hirz.system.SystemAccess
 import com.deeper.hirz.ui.components.HirzBanner
 import com.deeper.hirz.ui.components.PageGutter
+import com.deeper.hirz.ui.components.rememberOnResume
 import com.deeper.hirz.ui.components.Tone
 import com.deeper.hirz.ui.theme.HirzTheme
 
