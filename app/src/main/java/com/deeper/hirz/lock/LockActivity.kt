@@ -319,7 +319,7 @@ open class LockActivity : ComponentActivity() {
         // With no grace at all, the clock alone would have him locked out again the moment this
         // screen closes. The app stays open for as long as its own window is on screen, and the
         // window scan drops it the moment he leaves, which is the lock he asked for.
-        if (store.current.autoLockSeconds <= 0) LockGuard.openWindows.add(targetPackage)
+        if (store.current.autoLockSeconds <= 0) LockGuard.holdOpen(targetPackage)
         store.log(ActivityEntry.Kind.UNLOCKED, targetPackage)
         finish()
     }

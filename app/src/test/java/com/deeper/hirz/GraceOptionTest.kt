@@ -87,7 +87,7 @@ class GraceOptionTest {
         assertFalse("no grace means the clock never holds it open", LockGuard.isUnlocked(locked))
         assertTrue(
             "the app he just unlocked stays open while its window is on screen",
-            locked in LockGuard.openWindows,
+            LockGuard.isHeldOpen(locked),
         )
     }
 
@@ -103,8 +103,8 @@ class GraceOptionTest {
             scenario.onActivity { assertTrue(it.isFinishing) }
         }
         // What the window scan does when the app's window is no longer on screen.
-        LockGuard.openWindows.retainAll(emptySet<String>())
+        LockGuard.keepOpen(emptySet())
         assertFalse(LockGuard.isUnlocked(locked))
-        assertFalse(locked in LockGuard.openWindows)
+        assertFalse(LockGuard.isHeldOpen(locked))
     }
 }

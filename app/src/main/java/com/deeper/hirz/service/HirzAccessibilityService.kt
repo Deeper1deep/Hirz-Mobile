@@ -208,7 +208,7 @@ class HirzAccessibilityService : AccessibilityService() {
         // No list at all says nothing. Covers already up stay where they are.
         if (records.isEmpty()) return
         val state = HirzStore.get(this).current
-        LockGuard.openWindows.retainAll(records.mapNotNull { it.packageName }.toSet())
+        LockGuard.keepOpen(records.mapNotNull { it.packageName }.toSet())
         val size = screenSource()
         val exempt = sortedMapOf<String, String>()
         val decision = WindowPlan.decide(records, size.x, size.y, packageName) { app ->
@@ -257,14 +257,12 @@ class HirzAccessibilityService : AccessibilityService() {
             unnamedOnTop(records, size) && !LockPresence.isShowing(front) &&
             SystemClock.elapsedRealtime() - dismissedAt >= DISMISS_QUIET_MS
         ) {
+            // Only an app he chose to lock gets a lock here. Locking an app he never chose
+            // put a lock screen over things he was using, so the guess is not used that way.
             if (state.isLocked(front) && exemption(state, front) == null) {
                 guard(front, from = "unnamed")
             } else if (unnamed.look(front, decision.unsure)) {
-                // Android never named this window and it covers the whole screen. If the app
-                // under it is not the one it belongs to, a locked app's content is on the glass,
-                // so after the last look the lock goes up over it. He is not sent home: he types
-                // his code and carries on where he was.
-                guard(front, from = "unnamed-given-up", evenIfNotLocked = true)
+                LockTrace.log(this, "front", "window that cannot be identified: left alone")
             }
         } else if (unnamed.look(front.orEmpty(), decision.unsure)) {
             LockTrace.log(this, "front", "window that cannot be identified: left alone")
@@ -301,7 +299,7 @@ class HirzAccessibilityService : AccessibilityService() {
         val guest = Guest.isActive(state)
         if (guest && packageName in state.guestApps) return "guest"
         if (LockGuard.isUnlocked(packageName)) return "grace"
-        if (packageName in LockGuard.openWindows) return "unlocked-window"
+        if (LockGuard.isHeldOpen(packageName)) return "unlocked-window"
         if (!guest && !state.duressActive && trust.answer(state, packageName) == true) return "trusted"
         return null
     }
@@ -392,11 +390,10 @@ class HirzAccessibilityService : AccessibilityService() {
         className: String = "",
         from: String? = null,
         since: Long = SystemClock.elapsedRealtime(),
-        evenIfNotLocked: Boolean = false,
     ) {
         val store = HirzStore.get(this)
         val state = store.current
-        if (!evenIfNotLocked && !state.isLocked(packageName)) return
+        if (!state.isLocked(packageName)) return
         // One line per step, into the same file the camera writes to. Nothing here reads
         // the screen: the package, the class Android reported, and the times only.
         fun note(outcome: String) {
@@ -422,6 +419,12 @@ class HirzAccessibilityService : AccessibilityService() {
         }
         if (LockGuard.isUnlocked(packageName)) {
             note("grace=unlocked")
+            return
+        }
+        // He is inside the app he just unlocked. Without this a lock with no grace at all comes
+        // back the moment the lock screen closes, and he can never get in.
+        if (LockGuard.isHeldOpen(packageName) || LockGuard.isJustUnlocked(packageName)) {
+            note("unlocked-window")
             return
         }
         if (LockPresence.isShowing(packageName)) {

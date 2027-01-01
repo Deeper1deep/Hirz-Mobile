@@ -149,21 +149,17 @@ class EntranceTest {
     // 2. A window Android will not name.
 
     @Test
-    fun anUnnamedWindowThatIsNeverNamedIsLockedOverRatherThanLeftBare() {
+    fun anUnnamedWindowOverALockedAppStillGetsTheLock() {
         val service = service()
-        service.front(news) // not a locked app: the old code gave up and left it bare
+        service.front(bank)
         starts()
-        repeat(3) {
-            service.windowsChanged(
-                WindowRecord(9, WindowKind.APPLICATION, null, whole, layer = 9, active = true),
-            )
-            pass(50)
-        }
-        assertEquals(news, starts().lastOrNull()?.getStringExtra(LockActivity.EXTRA_PACKAGE))
-        assertTrue(
-            "he is not sent home: the lock goes up over the window",
-            shadowOf(service).globalActionsPerformed.isEmpty(),
+        LockPresence.left()
+        service.cover.remove()
+        service.windowsChanged(
+            WindowRecord(9, WindowKind.APPLICATION, null, whole, layer = 9, active = true),
         )
+        assertEquals(bank, starts().lastOrNull()?.getStringExtra(LockActivity.EXTRA_PACKAGE))
+        assertTrue(shadowOf(service).globalActionsPerformed.isEmpty())
     }
 
     @Test
