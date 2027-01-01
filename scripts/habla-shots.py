@@ -116,9 +116,14 @@ def main():
     time.sleep(2)
     sh('input keyevent KEYCODE_HOME')
     time.sleep(3)
-    sh('input swipe 540 1800 540 400 300')
-    time.sleep(3)
+    # The app drawer, where the icon can actually be seen on a fresh install.
+    sh('input keyevent 246')          # KEYCODE_ALL_APPS
+    time.sleep(4)
     xml = dump()
+    if 'Habla' not in ' '.join(texts(xml)):
+        sh('input swipe 540 2000 540 300 400')
+        time.sleep(4)
+        xml = dump()
     print('DRAWER texts:', texts(xml)[:30])
     shot('launcher')
 
