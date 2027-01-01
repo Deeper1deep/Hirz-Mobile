@@ -26,7 +26,9 @@ def dump():
         sh('uiautomator dump /sdcard/ui.xml >/dev/null 2>&1')
         xml = sh('cat /sdcard/ui.xml')
         if "isn't responding" in xml:
-            tap(xml, '^Wait\\|', scrolls=0)
+            # The emulator's launcher is slow enough to be flagged: kill it so its
+            # dialog goes away, then read again.
+            sh('am force-stop com.google.android.apps.nexuslauncher')
             time.sleep(2)
             continue
         return xml
