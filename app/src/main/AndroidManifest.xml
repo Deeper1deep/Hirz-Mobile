@@ -148,11 +148,13 @@
         </service>
 
         <!-- Feature 1: *#*#4479#*#* opens the app when the launcher icon is gone. -->
-        <!-- Exported for the telephony process only: see SecretCodeReceiver. -->
+        <!-- The dialer's way in. No permission is asked of the sender: on some phones the
+             dialer does not hold one, and the code is the only way into Hirz once the icon is
+             hidden. It opens Hirz, which asks for the code, and nothing else. -->
         <receiver
             android:name=".SecretCodeReceiver"
             android:exported="true"
-            android:permission="android.permission.BROADCAST_SMS">
+            >
             <intent-filter>
                 <action android:name="android.provider.Telephony.SECRET_CODE" />
                 <data
