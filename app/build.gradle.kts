@@ -75,7 +75,7 @@ android {
                 // Android 15's runtime needs Java 21; the release build still tests with 17.
                 it.systemProperty(
                     "robolectric.enabledSdks",
-                    if (JavaVersion.current() >= JavaVersion.VERSION_21) "34,35" else "34",
+                    if (JavaVersion.current() >= JavaVersion.VERSION_21) "29,34,35" else "29,34",
                 )
                 it.testLogging {
                     events("failed")
