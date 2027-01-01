@@ -230,7 +230,9 @@ class WindowCovers(private val service: AccessibilityService) {
         Decoy.clear()
         ownerUnlocked(service)
         LockGuard.markUnlocked(packageName, store.current.autoLockSeconds)
-        LockGuard.openWindows.add(packageName)
+        // Unlocked on a cover over its own window: it stays open while that window is on
+        // screen, whatever the grace is, so a pop-up moved after the grace does not ask again.
+        LockGuard.holdOpen(packageName)
         store.log(ActivityEntry.Kind.UNLOCKED, packageName)
         release(packageName)
     }

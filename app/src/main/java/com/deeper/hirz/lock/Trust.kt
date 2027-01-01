@@ -21,6 +21,12 @@ import java.util.Calendar
 object LockGuard {
     private val unlockedUntil = ConcurrentHashMap<String, Long>()
 
+    /** How long an unlocked app may go unseen by the window scan before the entry is dropped. */
+    private const val OPEN_WAIT_MS = 3_000L
+
+    /** How long after unlocking a lock screen is refused even if no window record has arrived. */
+    private const val JUST_UNLOCKED_MS = 2_000L
+
     /** Time since boot, which changing the date or time cannot move. */
     @VisibleForTesting
     internal var clock: () -> Long = SystemClock::elapsedRealtime
@@ -39,19 +45,60 @@ object LockGuard {
     }
 
     /**
-     * Apps unlocked on a cover over their own window, for as long as that window stays on
-     * screen. Without it, moving a pop-up after the grace period would ask again mid-use.
+     * Apps that were unlocked and whose own window is still the one he is looking at. Without
+     * it, a lock with no grace at all would come back the moment the lock screen closed, and a
+     * pop-up moved after the grace period would ask again mid-use.
+     *
+     * The entry has to outlive the hand-over from the lock screen to the app: on a cold start
+     * the app's window is not in the scan yet while the lock screen is finishing, so the scan
+     * keeps an entry it has never seen on screen for [OPEN_WAIT_MS], and drops it as soon as it
+     * has been seen and then leaves.
      */
-    val openWindows: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val openSince = ConcurrentHashMap<String, Long>()
+    private val openSeen = ConcurrentHashMap.newKeySet<String>()
+
+    /** Unlocked a moment ago: the window scan may not have seen the app yet. */
+    private val justUnlocked = ConcurrentHashMap<String, Long>()
+
+    fun holdOpen(packageName: String) {
+        openSince[packageName] = clock()
+        openSeen.remove(packageName)
+        justUnlocked[packageName] = clock() + JUST_UNLOCKED_MS
+    }
+
+    fun isHeldOpen(packageName: String): Boolean = openSince.containsKey(packageName)
+
+    /** True while the app was unlocked so recently that a new lock screen would be his own. */
+    fun isJustUnlocked(packageName: String): Boolean =
+        (justUnlocked[packageName] ?: 0L) > clock()
+
+    /** What the window scan says is on screen. Entries for apps that have left go here. */
+    fun keepOpen(onScreen: Set<String>) {
+        val now = clock()
+        for (packageName in openSince.keys.toList()) {
+            if (packageName in onScreen) {
+                openSeen.add(packageName)
+                continue
+            }
+            if (packageName in openSeen || now - (openSince[packageName] ?: now) > OPEN_WAIT_MS) {
+                openSince.remove(packageName)
+                openSeen.remove(packageName)
+            }
+        }
+    }
 
     fun lockNow(packageName: String) {
         unlockedUntil.remove(packageName)
-        openWindows.remove(packageName)
+        openSince.remove(packageName)
+        openSeen.remove(packageName)
+        justUnlocked.remove(packageName)
     }
 
     fun lockAll() {
         unlockedUntil.clear()
-        openWindows.clear()
+        openSince.clear()
+        openSeen.clear()
+        justUnlocked.clear()
     }
 }
 
