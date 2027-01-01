@@ -66,7 +66,7 @@ object LockGuard {
         justUnlocked[packageName] = clock() + JUST_UNLOCKED_MS
     }
 
-    fun isHeldOpen(packageName: String): Boolean = packageName in openSince
+    fun isHeldOpen(packageName: String): Boolean = openSince.containsKey(packageName)
 
     /** True while the app was unlocked so recently that a new lock screen would be his own. */
     fun isJustUnlocked(packageName: String): Boolean =
