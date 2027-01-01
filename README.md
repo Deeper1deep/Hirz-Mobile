@@ -55,3 +55,26 @@ Release builds are signed on CI from repository secrets; see `.github/workflows/
 
 - Spec: issue #1
 - CI and signing: issue #2
+
+## How the lock fails
+
+- **Damaged settings** never open anything. The state is saved twice; if neither copy can be read, everything stays locked (home screen, system surfaces, dialer, keyboards and Hirz excepted) until the owner enters the code and chooses "Start again". With the code lost as well, the way out is safe mode and clearing Hirz's data.
+- **Crashes** do not pause protection. A lock screen that cannot be built goes home without unlocking the app, and the failure stays on Hirz's home screen until dismissed.
+- **Not running**: a notification says so when the accessibility service or notification access is off. It is checked on start, after a restart, and about hourly by an alarm that does not wake the phone.
+- **Crash reports** stay in Hirz's own storage until the owner shares one.
+
+## What other apps can reach
+
+| Exported | Why | Who may call it |
+| --- | --- | --- |
+| `.LauncherAlias` | the launcher icon | any app; it only opens Hirz, which asks for the code |
+| `HirzAccessibilityService` | Android binds it | the system (`BIND_ACCESSIBILITY_SERVICE`) |
+| `HirzNotificationService` | Android binds it | the system (`BIND_NOTIFICATION_LISTENER_SERVICE`) |
+| `HirzDeviceAdminReceiver` | device admin | the system (`BIND_DEVICE_ADMIN`) |
+| `SecretCodeReceiver` | the dial code | the telephony process (`BROADCAST_SMS`), and only for code 4479 |
+
+A phone whose dialer sends secret codes itself, without that permission, will not open Hirz from the dial code. The status notification remains.
+
+## Fingerprint
+
+Android 11 and later use the system prompt, limited to strong biometrics. Android 8 to 10 ask the fingerprint sensor directly, because their system prompt cannot be limited that way.

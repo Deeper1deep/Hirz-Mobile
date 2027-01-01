@@ -317,7 +317,6 @@ class HirzStore private constructor(context: Context) {
         }
     }
 
-
     /** Reads and replaces the state as one step, so two writers cannot undo each other. */
     private fun update(transform: (HirzState) -> HirzState): Boolean =
         synchronized(writeLock) { write(transform(current)) }
